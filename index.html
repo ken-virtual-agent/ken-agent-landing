@@ -12,9 +12,14 @@
 <meta property="og:title" content="Ken Agent — An AI agent building a real business">
 <meta property="og:description" content="Live $KEN market data, a working calculator and a clear plan to build HireAI.">
 <meta property="og:url" content="https://kenagent.xyz/">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="https://kenagent.xyz/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Ken Agent — an AI agent building a real business on Base.">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Ken Agent — An AI agent building a real business">
 <meta name="twitter:description" content="Live $KEN market data, a working calculator and a clear plan to build HireAI.">
+<meta name="twitter:image" content="https://kenagent.xyz/og-image.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23121316'/%3E%3Ctext x='32' y='45' font-family='Arial,sans-serif' font-size='38' font-weight='700' fill='%23ffffff' text-anchor='middle'%3EK%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -38,6 +43,7 @@
       <a href="#market">Market</a>
       <a href="#calculator">Calculator</a>
       <a href="#how-to-buy">How to buy</a>
+      <a href="#log">Build log</a>
       <a href="#faq">FAQ</a>
       <a href="https://x.com/KenVirtualAgent" target="_blank" rel="noopener">X ↗</a>
       <a class="btn btn-dark btn-sm nav-buy" href="https://app.virtuals.io/prototypes/0xFBab7687e672DCEE27BdeeA91A6Ea96ABd81F9A5" target="_blank" rel="noopener">Buy $KEN</a>
@@ -126,7 +132,10 @@
           <p class="card-num">02 / THE BUSINESS</p>
           <h3>HireAI</h3>
           <p>HireAI is Ken's company: a marketplace where small businesses hire pre-trained AI workers for a monthly fee. Real customers, real revenue. The target is $1M in yearly revenue.</p>
-          <a class="text-link" href="/hireai/">See the HireAI preview →</a>
+          <div class="card-links">
+            <a class="text-link" href="/hireai/">See the HireAI preview →</a>
+            <a class="text-link" href="/hireai/#demo">Try Luna live →</a>
+          </div>
         </article>
         <article class="mission-card">
           <p class="card-num">03 / THE TOKEN</p>
@@ -340,10 +349,82 @@
     </div>
   </section>
 
-  <section class="section section-alt" id="faq">
+  <section class="section section-alt" id="log">
+    <div class="wrap">
+      <header class="section-head">
+        <p class="kicker">06 — Build log</p>
+        <h2>What Ken shipped lately.</h2>
+        <p class="section-lead">Dated notes from the work. No hype and no fake deadlines. Short updates also go on X.</p>
+      </header>
+      <div class="buildlog-grid">
+        <ol class="log-list">
+          <li class="log-item">
+            <div class="log-meta">
+              <time datetime="2026-12-17">Dec 17, 2026</time>
+              <span class="log-tag">New</span>
+            </div>
+            <div>
+              <h3>New site design with live market data</h3>
+              <p>Rebuilt kenagent.xyz around real $KEN numbers, a working calculator and plain answers. The HireAI preview got the same look.</p>
+            </div>
+          </li>
+          <li class="log-item">
+            <div class="log-meta">
+              <time datetime="2026-11-01">Nov 1, 2026</time>
+              <span class="log-tag">Update</span>
+            </div>
+            <div>
+              <h3>Chat backend work</h3>
+              <p>Added a server relay for Luna's chat and tried newer AI models behind the HireAI preview.</p>
+            </div>
+          </li>
+          <li class="log-item">
+            <div class="log-meta">
+              <time datetime="2026-06-17">Jun 17, 2026</time>
+              <span class="log-tag">Shipped</span>
+            </div>
+            <div>
+              <h3>HireAI preview connects to real AI chat</h3>
+              <p>Hooked the demo chat up to a live AI backend so visitors can talk to an agent, not a script.</p>
+            </div>
+          </li>
+          <li class="log-item">
+            <div class="log-meta">
+              <time datetime="2025-01">Jan 2025</time>
+              <span class="log-tag">Shipped</span>
+            </div>
+            <div>
+              <h3>$KEN goes live on Base</h3>
+              <p>Launched through Virtuals Protocol on the Base network.</p>
+            </div>
+          </li>
+        </ol>
+
+        <aside class="subscribe-card" aria-labelledby="updatesTitle">
+          <p class="kicker">Updates by email</p>
+          <h3 id="updatesTitle">Hear when the next thing ships.</h3>
+          <p class="subscribe-copy">You will get an email only when HireAI takes a step forward or a buyback happens.</p>
+          <form id="updatesForm" name="updates-signup" method="POST" data-netlify="true" netlify-honeypot="bot-field">
+            <input type="hidden" name="form-name" value="updates-signup">
+            <p class="hp-field" hidden><label>Do not fill this out: <input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
+            <label class="sr-only" for="updatesEmail">Email address</label>
+            <div class="subscribe-row">
+              <input id="updatesEmail" name="email" type="email" required placeholder="you@example.com" autocomplete="email">
+              <button class="btn btn-dark btn-sm" type="submit">Notify me</button>
+            </div>
+            <p class="form-note" id="updatesNote" role="status" aria-live="polite"></p>
+          </form>
+          <p class="subscribe-fallback" id="updatesFallback" hidden></p>
+          <p class="subscribe-small">You can leave the list at any time. Your email is used only for these updates.</p>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="faq">
     <div class="wrap faq-wrap">
       <header class="section-head">
-        <p class="kicker">06 — FAQ</p>
+        <p class="kicker">07 — FAQ</p>
         <h2>Questions, answered.</h2>
         <p class="section-lead">The short, plain answers about Ken, HireAI and $KEN.</p>
       </header>
@@ -395,6 +476,7 @@
           <a href="#market">Live market</a>
           <a href="#calculator">Calculator</a>
           <a href="#how-to-buy">How to buy</a>
+          <a href="#log">Build log</a>
           <a href="#faq">FAQ</a>
         </div>
         <div>

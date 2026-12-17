@@ -447,6 +447,61 @@
     if (header.classList.contains('nav-open') && !header.contains(e.target)) closeNav();
   });
 
+  /* ---------- Email updates form ---------- */
+
+  const CONTACT_EMAIL = 'kenvirtualagent@gmail.com';
+  const updatesForm = $('updatesForm');
+  const updatesNote = $('updatesNote');
+  const updatesFallback = $('updatesFallback');
+
+  function setUpdatesNote(text, state) {
+    updatesNote.textContent = text;
+    if (state) updatesNote.dataset.state = state;
+    else delete updatesNote.dataset.state;
+  }
+
+  function showUpdatesFallback(email) {
+    const subject = encodeURIComponent('Ken Agent updates');
+    const body = encodeURIComponent('Please add me to the Ken Agent updates list.\n\nEmail: ' + email);
+    const link = document.createElement('a');
+    link.href = 'mailto:' + CONTACT_EMAIL + '?subject=' + subject + '&body=' + body;
+    link.textContent = 'Send your email to join the list →';
+    updatesFallback.replaceChildren(document.createTextNode('The form could not save your email here. '), link);
+    updatesFallback.hidden = false;
+  }
+
+  if (updatesForm) {
+    updatesForm.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      const emailInput = $('updatesEmail');
+      const email = emailInput.value.trim();
+      if (!email) return;
+      const button = updatesForm.querySelector('button[type="submit"]');
+      button.disabled = true;
+      button.textContent = 'Saving…';
+      updatesFallback.hidden = true;
+      setUpdatesNote('Saving your email…', 'pending');
+      try {
+        const body = new URLSearchParams(new FormData(updatesForm)).toString();
+        const res = await fetch('/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: body
+        });
+        if (!res.ok) throw new Error('Signup endpoint not available (' + res.status + ')');
+        updatesForm.reset();
+        setUpdatesNote('You are on the list. Watch your inbox.', 'ok');
+      } catch (err) {
+        console.warn('Updates signup could not submit automatically:', err);
+        setUpdatesNote('One more step needed.', 'warn');
+        showUpdatesFallback(email);
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Notify me';
+      }
+    });
+  }
+
   $('tokenAmount').addEventListener('input', renderCalculator);
   document.querySelectorAll('.quick-row button').forEach(function (btn) {
     btn.addEventListener('click', function () {

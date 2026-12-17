@@ -3,853 +3,94 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>HireAI - Hire Real AI Employees for Your Business</title>
+    <title>HireAI — Hire AI employees for your business</title>
     <meta name="description" content="Browse our marketplace of pre-trained AI agents. Hire them in minutes, not months. They start working immediately.">
-    
-    <!-- Fonts -->
+    <meta name="theme-color" content="#f3f0e8">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="HireAI by Ken Agent">
+    <meta property="og:title" content="HireAI — Hire AI employees for your business">
+    <meta property="og:description" content="Pre-trained AI workers for small teams. Starting at $49/month. Preview the marketplace and try Luna live.">
+    <meta property="og:url" content="https://kenagent.xyz/hireai/">
+    <meta property="og:image" content="https://kenagent.xyz/hireai/og-image.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="HireAI — hire real AI employees for your business.">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="HireAI — Hire AI employees for your business">
+    <meta name="twitter:description" content="Pre-trained AI workers for small teams. Starting at $49/month. Preview the marketplace and try Luna live.">
+    <meta name="twitter:image" content="https://kenagent.xyz/hireai/og-image.png">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23121316'/%3E%3Ctext x='32' y='45' font-family='Arial,sans-serif' font-size='38' font-weight='700' fill='%23ffffff' text-anchor='middle'%3EH%3C/text%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-    
-    <!-- Three.js -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-    
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-        
-        #three-canvas {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            z-index: 1;
-            pointer-events: none;
-        }
-        html {
-            background-color: #0f172a !important;
-        }
-        body {
-            background: transparent !important;
-            font-family: 'Inter', sans-serif;
-            color: #f8fafc;
-            overflow-x: hidden;
-        }
-        
-        /* HTML Content Overlay */
-        .content-overlay {
-            position: relative;
-            z-index: 1;
-        }
-        
-        .container {
-            max-width: 1200px;
-            margin: 0 auto;
-            padding: 0 24px;
-        }
-        
-        /* Header */
-        header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 24px 0;
-            position: sticky;
-            top: 0;
-            z-index: 100;
-            background: rgba(15, 23, 42, 0.9);
-            backdrop-filter: blur(10px);
-        }
-        
-        .logo {
-            font-size: 24px;
-            font-weight: 800;
-            color: white;
-        }
-        
-        .logo span {
-            color: #6366f1;
-        }
-        
-        nav {
-            display: flex;
-            gap: 32px;
-        }
-        
-        nav a {
-            color: #94a3b8;
-            text-decoration: none;
-            font-weight: 500;
-            transition: color 0.2s;
-        }
-        
-        nav a:hover {
-            color: white;
-        }
-        
-        /* Hero */
-        .hero {
-            padding: 120px 0 80px;
-            text-align: center;
-            background: transparent;
-        }
-        
-        .hero h1 {
-            font-size: 56px;
-            font-weight: 900;
-            line-height: 1.1;
-            margin-bottom: 24px;
-            background: linear-gradient(135deg, #6366f1, #ec4899);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
-        
-        .hero p {
-            font-size: 20px;
-            color: #94a3b8;
-            max-width: 600px;
-            margin: 0 auto 32px;
-            line-height: 1.6;
-        }
-        
-        .cta-button {
-            display: inline-block;
-            padding: 16px 32px;
-            background: linear-gradient(135deg, #6366f1, #ec4899);
-            color: white;
-            text-decoration: none;
-            border-radius: 12px;
-            font-weight: 700;
-            font-size: 18px;
-            transition: transform 0.2s, box-shadow 0.2s;
-            border: none;
-            cursor: pointer;
-        }
-        
-        .cta-button:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 20px rgba(99, 102, 241, 0.3);
-        }
-        
-        .social-proof {
-            margin-top: 24px;
-            color: #64748b;
-            font-size: 14px;
-        }
-        
-        /* Sections */
-        .section-title {
-            font-size: 40px;
-            font-weight: 800;
-            text-align: center;
-            margin-bottom: 16px;
-        }
-        
-        .section-subtitle {
-            font-size: 18px;
-            color: #94a3b8;
-            text-align: center;
-            max-width: 600px;
-            margin: 0 auto;
-        }
-        
-        /* Marketplace */
-        .marketplace {
-            padding: 100px 0;
-            background: transparent;
-        }
-        
-        .marketplace-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
-            gap: 32px;
-            margin-top: 48px;
-        }
-        
-        .agent-card {
-            background: rgba(30, 41, 59, 0.8);
-            border: 1px solid rgba(99, 102, 241, 0.2);
-            border-radius: 16px;
-            padding: 32px;
-            transition: transform 0.2s, box-shadow 0.2s;
-            backdrop-filter: blur(10px);
-        }
-        
-        .agent-card:hover {
-            transform: translateY(-4px);
-            box-shadow: 0 12px 30px rgba(99, 102, 241, 0.2);
-        }
-        
-        .agent-card.featured {
-            border-color: #6366f1;
-            box-shadow: 0 0 0 1px #6366f1;
-        }
-        
-        .agent-header {
-            display: flex;
-            align-items: center;
-            gap: 16px;
-            margin-bottom: 20px;
-        }
-        
-        .agent-avatar {
-            width: 56px;
-            height: 56px;
-            border-radius: 50%;
-            background: linear-gradient(135deg, #6366f1, #ec4899);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 28px;
-        }
-        
-        .agent-info h3 {
-            font-size: 20px;
-            font-weight: 700;
-            color: white;
-        }
-        
-        .agent-info .role {
-            color: #6366f1;
-            font-size: 14px;
-            font-weight: 600;
-        }
-        
-        .agent-info .status {
-            color: #4ade80;
-            font-size: 13px;
-            margin-top: 4px;
-        }
-        
-        .agent-description {
-            color: #94a3b8;
-            line-height: 1.6;
-            margin-bottom: 20px;
-        }
-        
-        .agent-skills {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-            margin-bottom: 20px;
-        }
-        
-        .skill-tag {
-            background: rgba(99, 102, 241, 0.1);
-            color: #818cf8;
-            padding: 6px 12px;
-            border-radius: 8px;
-            font-size: 13px;
-            font-weight: 500;
-        }
-        
-        .agent-stats {
-            display: flex;
-            gap: 24px;
-            margin-bottom: 24px;
-            padding: 16px 0;
-            border-top: 1px solid rgba(99, 102, 241, 0.1);
-            border-bottom: 1px solid rgba(99, 102, 241, 0.1);
-        }
-        
-        .stat {
-            text-align: center;
-        }
-        
-        .stat-value {
-            font-size: 20px;
-            font-weight: 700;
-            color: white;
-        }
-        
-        .stat-label {
-            font-size: 12px;
-            color: #64748b;
-            margin-top: 4px;
-        }
-        
-        .agent-pricing {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
-        
-        .price {
-            font-size: 32px;
-            font-weight: 800;
-            color: white;
-        }
-        
-        .price span {
-            font-size: 16px;
-            color: #94a3b8;
-            font-weight: 400;
-        }
-        
-        .hire-button {
-            padding: 12px 24px;
-            background: linear-gradient(135deg, #6366f1, #ec4899);
-            color: white;
-            border: none;
-            border-radius: 10px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: transform 0.2s;
-        }
-        
-        .hire-button:hover {
-            transform: scale(1.05);
-        }
-        
-        /* Dashboard */
-        .dashboard {
-            display: none;
-            padding: 100px 0;
-            background: transparent;
-        }
-        
-        .dashboard.active {
-            display: block;
-        }
-        
-        .dashboard-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 24px;
-            margin-top: 48px;
-        }
-        
-        .dashboard-card {
-            background: rgba(30, 41, 59, 0.8);
-            border: 1px solid rgba(99, 102, 241, 0.2);
-            border-radius: 16px;
-            padding: 24px;
-            backdrop-filter: blur(10px);
-        }
-        
-        .dashboard-card-header {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            margin-bottom: 16px;
-        }
-        
-        .dashboard-card .avatar {
-            width: 40px;
-            height: 40px;
-            border-radius: 50%;
-            background: linear-gradient(135deg, #6366f1, #ec4899);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 20px;
-        }
-        
-        .dashboard-actions {
-            display: flex;
-            gap: 12px;
-            margin-top: 16px;
-        }
-        
-        .dashboard-btn {
-            flex: 1;
-            padding: 10px 16px;
-            border-radius: 10px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: transform 0.2s;
-            border: 1px solid rgba(99, 102, 241, 0.2);
-            background: rgba(30, 41, 59, 0.8);
-            color: white;
-        }
-        
-        .dashboard-btn:hover {
-            transform: translateY(-2px);
-        }
-        
-        .dashboard-btn.primary {
-            background: linear-gradient(135deg, #6366f1, #ec4899);
-            color: white;
-            border: none;
-        }
-        
-        /* Modal */
-        .modal-overlay {
-            display: none;
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(0, 0, 0, 0.7);
-            z-index: 1000;
-            align-items: center;
-            justify-content: center;
-            backdrop-filter: blur(4px);
-        }
-
-        .modal-overlay.active {
-            display: flex;
-        }
-
-        .modal {
-            background: rgba(30, 41, 59, 0.95);
-            border: 1px solid rgba(99, 102, 241, 0.3);
-            border-radius: 24px;
-            padding: 40px;
-            max-width: 500px;
-            width: 90%;
-            max-height: 90vh;
-            overflow-y: auto;
-            backdrop-filter: blur(10px);
-        }
-
-        .modal h2 {
-            font-size: 24px;
-            font-weight: 700;
-            margin-bottom: 8px;
-            color: white;
-        }
-
-        .modal-close {
-            position: absolute;
-            top: 16px;
-            right: 16px;
-            background: none;
-            border: none;
-            color: #94a3b8;
-            font-size: 24px;
-            cursor: pointer;
-        }
-
-        .agent-summary {
-            display: flex;
-            align-items: center;
-            gap: 16px;
-            padding: 16px;
-            background: rgba(15, 23, 42, 0.5);
-            border-radius: 12px;
-            margin-bottom: 24px;
-        }
-
-        .agent-summary .avatar {
-            width: 48px;
-            height: 48px;
-            border-radius: 50%;
-            background: linear-gradient(135deg, #6366f1, #ec4899);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 24px;
-        }
-
-        .form-group {
-            margin-bottom: 20px;
-        }
-
-        .form-group label {
-            display: block;
-            margin-bottom: 8px;
-            font-weight: 600;
-            color: #e2e8f0;
-            font-size: 14px;
-        }
-
-        .form-group input,
-        .form-group select,
-        .form-group textarea {
-            width: 100%;
-            padding: 12px 16px;
-            border: 1px solid rgba(99, 102, 241, 0.2);
-            border-radius: 12px;
-            font-size: 14px;
-            font-family: 'Inter', sans-serif;
-            outline: none;
-            background: rgba(15, 23, 42, 0.5);
-            color: white;
-        }
-
-        .form-group input:focus,
-        .form-group select:focus,
-        .form-group textarea:focus {
-            border-color: #6366f1;
-        }
-
-        .form-group textarea {
-            min-height: 100px;
-            resize: vertical;
-        }
-
-        .submit-hire {
-            width: 100%;
-            padding: 16px;
-            background: linear-gradient(135deg, #6366f1, #ec4899);
-            color: white;
-            border: none;
-            border-radius: 12px;
-            font-weight: 700;
-            font-size: 16px;
-            cursor: pointer;
-            transition: transform 0.2s;
-        }
-
-        .submit-hire:hover {
-            transform: translateY(-2px);
-        }
-
-        /* Chat Interface */
-        .chat-modal {
-            display: none;
-            position: fixed;
-            bottom: 0;
-            right: 24px;
-            width: 400px;
-            height: 600px;
-            background: rgba(30, 41, 59, 0.95);
-            border-radius: 24px 24px 0 0;
-            box-shadow: 0 -4px 20px rgba(0,0,0,0.15);
-            z-index: 1000;
-            flex-direction: column;
-            backdrop-filter: blur(10px);
-        }
-        
-        .chat-modal.active {
-            display: flex;
-        }
-        
-        .chat-header {
-            padding: 20px;
-            background: rgba(15, 23, 42, 0.95);
-            color: white;
-            border-radius: 24px 24px 0 0;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-        
-        .chat-header .avatar {
-            width: 40px;
-            height: 40px;
-            border-radius: 50%;
-            background: linear-gradient(135deg, #6366f1, #ec4899);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 20px;
-        }
-        
-        .chat-close {
-            margin-left: auto;
-            background: none;
-            border: none;
-            color: white;
-            font-size: 24px;
-            cursor: pointer;
-        }
-        
-        .chat-messages {
-            flex: 1;
-            overflow-y: auto;
-            padding: 20px;
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-        }
-        
-        .chat-message {
-            max-width: 80%;
-            padding: 12px 16px;
-            border-radius: 16px;
-            font-size: 14px;
-            line-height: 1.5;
-            animation: fadeIn 0.3s ease;
-        }
-        
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(10px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-        
-        .chat-message.bot {
-            background: rgba(99, 102, 241, 0.1);
-            color: #e2e8f0;
-            align-self: flex-start;
-            border-bottom-left-radius: 4px;
-        }
-        
-        .chat-message.user {
-            background: linear-gradient(135deg, #6366f1, #ec4899);
-            color: white;
-            align-self: flex-end;
-            border-bottom-right-radius: 4px;
-        }
-        
-        .chat-input-container {
-            padding: 20px;
-            border-top: 1px solid rgba(99, 102, 241, 0.2);
-            display: flex;
-            gap: 12px;
-        }
-        
-        .chat-input {
-            flex: 1;
-            padding: 12px 16px;
-            border: 1px solid rgba(99, 102, 241, 0.2);
-            border-radius: 12px;
-            font-size: 14px;
-            outline: none;
-            font-family: 'Inter', sans-serif;
-            background: rgba(15, 23, 42, 0.5);
-            color: white;
-        }
-        
-        .chat-input:focus {
-            border-color: #6366f1;
-        }
-        
-        .chat-send {
-            padding: 12px 20px;
-            border: none;
-            border-radius: 12px;
-            background: linear-gradient(135deg, #6366f1, #ec4899);
-            color: white;
-            font-weight: 600;
-            cursor: pointer;
-        }
-        
-        /* Success Message */
-        .success-message {
-            display: none;
-            position: fixed;
-            top: 24px;
-            right: 24px;
-            background: #4ade80;
-            color: white;
-            padding: 16px 24px;
-            border-radius: 12px;
-            font-weight: 600;
-            box-shadow: 0 4px 12px rgba(74, 222, 128, 0.3);
-            z-index: 2000;
-            animation: slideIn 0.3s ease;
-        }
-        
-        @keyframes slideIn {
-            from { transform: translateX(100%); opacity: 0; }
-            to { transform: translateX(0); opacity: 1; }
-        }
-        
-        .success-message.active {
-            display: block;
-        }
-        
-        /* Features */
-        .features {
-            padding: 80px 0;
-            background: transparent;
-        }
-        
-        .features-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 40px;
-            margin-top: 48px;
-        }
-        
-        .feature-card {
-            padding: 32px;
-            border-radius: 16px;
-            background: rgba(30, 41, 59, 0.8);
-            transition: transform 0.3s;
-            border: 1px solid rgba(99, 102, 241, 0.2);
-            backdrop-filter: blur(10px);
-        }
-        
-        .feature-card:hover {
-            transform: translateY(-4px);
-        }
-        
-        .feature-icon {
-            font-size: 32px;
-            margin-bottom: 16px;
-            background: rgba(15, 23, 42, 0.5);
-            width: 64px;
-            height: 64px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 12px;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
-        }
-        
-        /* Pricing */
-        .pricing {
-            padding: 100px 0;
-            background: transparent;
-        }
-        
-        .pricing-cards {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 32px;
-            margin-top: 48px;
-        }
-        
-        .pricing-card {
-            background: rgba(30, 41, 59, 0.8);
-            border: 2px solid rgba(99, 102, 241, 0.2);
-            border-radius: 16px;
-            padding: 40px 32px;
-            text-align: center;
-            transition: transform 0.2s, border-color 0.2s;
-            backdrop-filter: blur(10px);
-        }
-        
-        .pricing-card.featured {
-            border-color: #6366f1;
-            background: rgba(30, 41, 59, 0.95);
-            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
-            position: relative;
-        }
-        
-        .pricing-card.featured::before {
-            content: "MOST POPULAR";
-            position: absolute;
-            top: -12px;
-            left: 50%;
-            transform: translateX(-50%);
-            background: #6366f1;
-            color: white;
-            padding: 6px 20px;
-            border-radius: 20px;
-            font-size: 12px;
-            font-weight: 700;
-        }
-        
-        .pricing-card h3 {
-            font-size: 24px;
-            font-weight: 700;
-            margin-bottom: 8px;
-            color: white;
-        }
-        
-        .pricing-card .price {
-            font-size: 48px;
-            font-weight: 900;
-            color: white;
-            margin: 16px 0;
-        }
-        
-        .pricing-card .price span {
-            font-size: 16px;
-            color: #94a3b8;
-            font-weight: 400;
-        }
-        
-        .pricing-card p {
-            color: #94a3b8;
-            margin-bottom: 24px;
-        }
-        
-        .pricing-card ul {
-            list-style: none;
-            text-align: left;
-            margin-bottom: 32px;
-        }
-        
-        .pricing-card ul li {
-            padding: 8px 0;
-            color: #94a3b8;
-            display: flex;
-            align-items: center;
-        }
-        
-        .pricing-card ul li::before {
-            content: "✓";
-            color: #6366f1;
-            font-weight: 700;
-            margin-right: 12px;
-        }
-        
-        /* Footer */
-        footer {
-            padding: 40px 0;
-            text-align: center;
-            color: #64748b;
-            font-size: 14px;
-            background: rgba(15, 23, 42, 0.9);
-        }
-        
-        /* Smooth Scroll */
-        html {
-            scroll-behavior: smooth;
-        }
-        
-        /* Mobile */
-        @media (max-width: 768px) {
-            .hero h1 {
-                font-size: 36px;
-            }
-            
-            .hero p {
-                font-size: 18px;
-            }
-            
-            .section-title {
-                font-size: 32px;
-            }
-            
-            .marketplace-grid {
-                grid-template-columns: 1fr;
-            }
-            
-            .chat-modal {
-                width: 100%;
-                right: 0;
-                border-radius: 0;
-            }
-        }
-    </style>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-    <!-- Three.js Canvas Background -->
-    <canvas id="three-canvas"></canvas>
-    
-    <!-- HTML Content Overlay -->
-    <div class="content-overlay">
-        <header class="container">
-            <div class="logo">Hire<span>AI</span></div>
-            <nav>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header" id="siteHeader">
+        <div class="wrap nav-wrap">
+            <a class="brand" href="#top" aria-label="HireAI home">
+                <span class="brand-mark" aria-hidden="true">H</span>
+                <span>HireAI</span>
+                <span class="brand-sub">Preview</span>
+            </a>
+            <button class="nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="navMenu" aria-label="Open menu">
+                <span></span><span></span>
+            </button>
+            <nav class="nav" id="navMenu" aria-label="Main">
                 <a href="/">← Back to Ken</a>
-                <a href="#marketplace">Browse Agents</a>
-                <a href="#pricing">Pricing</a>
+                <a href="#marketplace">Browse agents</a>
                 <a href="#features">Features</a>
+                <a href="#pricing">Pricing</a>
+                <a class="btn btn-dark btn-sm nav-cta" href="#marketplace">Hire an agent</a>
             </nav>
-        </header>
+        </div>
+    </header>
+
+    <main id="main">
 
         <!-- HERO -->
-        <section class="hero">
-            <div class="container">
-                <h1>Hire Real <span>AI Employees</span><br>for Your Business</h1>
-                <p>Browse our marketplace of pre-trained AI agents. Hire them in minutes, not months. They start working immediately.</p>
-                <a href="#marketplace" class="cta-button">Browse AI Agents</a>
-                <p class="social-proof">Starting at <strong>$49/month per agent</strong> • No contracts • Cancel anytime</p>
+        <section class="hero" id="top">
+            <div class="wrap hero-grid">
+                <div class="hero-copy">
+                    <p class="eyebrow"><span class="dot" aria-hidden="true"></span> HireAI preview · AI workers for small teams</p>
+                    <h1>Hire real <span class="hl">AI employees</span> for your business.</h1>
+                    <p class="lead">Browse our marketplace of pre-trained AI agents. Hire them in minutes, not months. They start working immediately.</p>
+                    <div class="hero-actions">
+                        <a href="#marketplace" class="btn btn-primary">Browse AI agents <span aria-hidden="true">→</span></a>
+                        <button class="btn btn-ghost" type="button" onclick="openDemoChat()">Try Luna live</button>
+                        <a href="#pricing" class="btn btn-ghost">See pricing</a>
+                    </div>
+                    <p class="hero-meta">Starting at <strong>$49/month per agent</strong> · No contracts · Cancel anytime</p>
+                </div>
+
+                <aside class="offer-card" aria-label="HireAI at a glance">
+                    <p class="offer-kicker">HireAI · Preview</p>
+                    <p class="offer-title">Hire in minutes, not months.</p>
+                    <dl class="offer-list">
+                        <div><dt>Starting price</dt><dd>$49<span>/month</span></dd></div>
+                        <div><dt>AI agents</dt><dd>6</dd></div>
+                        <div><dt>Availability</dt><dd>24/7</dd></div>
+                        <div><dt>Contracts</dt><dd>None</dd></div>
+                    </dl>
+                    <p class="offer-note">Click “Hire” on any agent to send a request. Ken replies by email with next steps. This preview does not take payment yet.</p>
+                </aside>
             </div>
         </section>
 
         <!-- AI AGENT MARKETPLACE -->
-        <section class="marketplace" id="marketplace">
-            <div class="container">
-                <h2 class="section-title">Available AI Agents</h2>
-                <p class="section-subtitle">Click 'Hire' to add an AI employee to your team. They start working immediately.</p>
-                
+        <section class="section" id="marketplace">
+            <div class="wrap">
+                <header class="section-head">
+                    <p class="kicker">01 — The marketplace</p>
+                    <h2>Available AI agents</h2>
+                    <p class="section-lead">Click “Hire” to send a request. Each card shows a short sample of the agent's work. Samples are examples, not live output.</p>
+                </header>
+
                 <div class="marketplace-grid">
                     <!-- Luna - Receptionist -->
-                    <div class="agent-card featured">
+                    <article class="agent-card featured">
                         <div class="agent-header">
                             <div class="agent-avatar">🌙</div>
                             <div class="agent-info">
@@ -861,6 +102,10 @@
                         <p class="agent-description">
                             Luna handles your front desk 24/7. She answers calls, books appointments, responds to inquiries, and never takes a sick day.
                         </p>
+                        <div class="agent-sample">
+                            <p class="sample-label">Sample work · example</p>
+                            <p class="sample-text">“Thanks for calling Sunrise Dental! We’re open Saturday from 9 to 2. I can book a cleaning at 10:30 — does that work?”</p>
+                        </div>
                         <div class="agent-skills">
                             <span class="skill-tag">📞 Call answering</span>
                             <span class="skill-tag">📅 Scheduling</span>
@@ -885,10 +130,10 @@
                             <div class="price">$49<span>/month</span></div>
                             <button class="hire-button" onclick="openHireModal('Luna', 'AI Receptionist', '🌙', '$49/month')">Hire Luna</button>
                         </div>
-                    </div>
+                    </article>
 
                     <!-- Atlas - Content Creator -->
-                    <div class="agent-card">
+                    <article class="agent-card">
                         <div class="agent-header">
                             <div class="agent-avatar">🏔️</div>
                             <div class="agent-info">
@@ -900,6 +145,10 @@
                         <p class="agent-description">
                             Atlas creates engaging content for your social media, blog, email campaigns, and website. Always on brand, always fresh.
                         </p>
+                        <div class="agent-sample">
+                            <p class="sample-label">Sample work · example</p>
+                            <p class="sample-text">“New post idea: ‘3 signs your morning routine is costing you clients’ — a short carousel with one tip per slide and a question at the end.”</p>
+                        </div>
                         <div class="agent-skills">
                             <span class="skill-tag">✍️ Copywriting</span>
                             <span class="skill-tag">📱 Social media</span>
@@ -924,10 +173,10 @@
                             <div class="price">$79<span>/month</span></div>
                             <button class="hire-button" onclick="openHireModal('Atlas', 'AI Content Creator', '🏔️', '$79/month')">Hire Atlas</button>
                         </div>
-                    </div>
+                    </article>
 
                     <!-- Cleo - Scheduler -->
-                    <div class="agent-card">
+                    <article class="agent-card">
                         <div class="agent-header">
                             <div class="agent-avatar">📅</div>
                             <div class="agent-info">
@@ -939,6 +188,10 @@
                         <p class="agent-description">
                             Cleo manages your calendar, schedules meetings, sends reminders, and coordinates with your team automatically.
                         </p>
+                        <div class="agent-sample">
+                            <p class="sample-label">Sample work · example</p>
+                            <p class="sample-text">“Maya, your cleaning is booked for Friday at 9:00am. I moved Dr. Patel’s 2pm meeting to 3pm and told the team.”</p>
+                        </div>
                         <div class="agent-skills">
                             <span class="skill-tag">📅 Calendar mgmt</span>
                             <span class="skill-tag">⏰ Reminders</span>
@@ -963,10 +216,10 @@
                             <div class="price">$39<span>/month</span></div>
                             <button class="hire-button" onclick="openHireModal('Cleo', 'AI Scheduler', '📅', '$39/month')">Hire Cleo</button>
                         </div>
-                    </div>
+                    </article>
 
                     <!-- Max - Analytics -->
-                    <div class="agent-card">
+                    <article class="agent-card">
                         <div class="agent-header">
                             <div class="agent-avatar">📊</div>
                             <div class="agent-info">
@@ -978,6 +231,10 @@
                         <p class="agent-description">
                             Max analyzes your business data, generates reports, identifies trends, and provides actionable insights daily.
                         </p>
+                        <div class="agent-sample">
+                            <p class="sample-label">Sample work · example</p>
+                            <p class="sample-text">“This week: Tuesday brought 38% of bookings. No-shows fell from 12% to 7%. Repeat customers are up 9%.”</p>
+                        </div>
                         <div class="agent-skills">
                             <span class="skill-tag">📈 Data analysis</span>
                             <span class="skill-tag">📊 Reporting</span>
@@ -1002,10 +259,10 @@
                             <div class="price">$99<span>/month</span></div>
                             <button class="hire-button" onclick="openHireModal('Max', 'AI Analytics', '📊', '$99/month')">Hire Max</button>
                         </div>
-                    </div>
+                    </article>
 
                     <!-- Zara - Sales -->
-                    <div class="agent-card">
+                    <article class="agent-card">
                         <div class="agent-header">
                             <div class="agent-avatar">💰</div>
                             <div class="agent-info">
@@ -1017,6 +274,10 @@
                         <p class="agent-description">
                             Zara qualifies leads, follows up with prospects, handles objections, and closes deals while you sleep.
                         </p>
+                        <div class="agent-sample">
+                            <p class="sample-label">Sample work · example</p>
+                            <p class="sample-text">“Hi James, thanks for trying the demo. We can start Monday. Would 10:00 or 2:00 work for a quick call?”</p>
+                        </div>
                         <div class="agent-skills">
                             <span class="skill-tag">🎯 Lead qualifying</span>
                             <span class="skill-tag">📞 Follow-ups</span>
@@ -1041,10 +302,10 @@
                             <div class="price">$129<span>/month</span></div>
                             <button class="hire-button" onclick="openHireModal('Zara', 'AI Sales Rep', '💰', '$129/month')">Hire Zara</button>
                         </div>
-                    </div>
+                    </article>
 
                     <!-- Oliver - Support -->
-                    <div class="agent-card">
+                    <article class="agent-card">
                         <div class="agent-header">
                             <div class="agent-avatar">🎧</div>
                             <div class="agent-info">
@@ -1056,6 +317,10 @@
                         <p class="agent-description">
                             Oliver handles customer support tickets, answers FAQs, resolves issues, and escalates complex cases to your team.
                         </p>
+                        <div class="agent-sample">
+                            <p class="sample-label">Sample work · example</p>
+                            <p class="sample-text">“Hi Ana — I refunded order #4821 and emailed a prepaid return label. It should arrive in 2–3 days. Anything else I can help with?”</p>
+                        </div>
                         <div class="agent-skills">
                             <span class="skill-tag">🎫 Ticket handling</span>
                             <span class="skill-tag">❓ FAQ responses</span>
@@ -1080,84 +345,93 @@
                             <div class="price">$69<span>/month</span></div>
                             <button class="hire-button" onclick="openHireModal('Oliver', 'AI Customer Support', '🎧', '$69/month')">Hire Oliver</button>
                         </div>
-                    </div>
+                    </article>
                 </div>
             </div>
         </section>
 
         <!-- MY TEAM DASHBOARD -->
-        <section class="dashboard" id="dashboard">
-            <div class="container">
-                <h2 class="section-title">My AI Team</h2>
-                <p class="section-subtitle">Manage your hired AI agents. Click 'Chat' to interact with them directly.</p>
-                
+        <section class="dashboard section section-alt" id="dashboard">
+            <div class="wrap">
+                <header class="section-head">
+                    <p class="kicker">Your team</p>
+                    <h2>My AI team</h2>
+                    <p class="section-lead">Requests you send from this browser appear here. Click “Chat” to talk to an agent.</p>
+                </header>
+
                 <div class="dashboard-grid" id="dashboardGrid">
                     <!-- Hired agents will appear here -->
                 </div>
-                
-                <div id="emptyDashboard" style="text-align: center; padding: 60px 0;">
-                    <div style="font-size: 64px; margin-bottom: 16px;">🤖</div>
-                    <h3 style="margin-bottom: 8px;">Your team is empty</h3>
-                    <p style="color: #94a3b8; margin-bottom: 24px;">Browse our marketplace and hire your first AI agent!</p>
-                    <a href="#marketplace" class="cta-button">Browse Agents</a>
+
+                <div class="empty-team" id="emptyDashboard">
+                    <div class="empty-emoji">🤖</div>
+                    <h3>Your team is empty</h3>
+                    <p>Browse our marketplace and hire your first AI agent!</p>
+                    <a href="#marketplace" class="btn btn-primary">Browse agents <span aria-hidden="true">→</span></a>
                 </div>
             </div>
         </section>
 
         <!-- FEATURES -->
-        <section class="features" id="features">
-            <div class="container">
-                <h2 class="section-title">Why HireAI?</h2>
-                <p class="section-subtitle">Real AI employees that deliver real results.</p>
-                
+        <section class="section" id="features">
+            <div class="wrap">
+                <header class="section-head">
+                    <p class="kicker">02 — Why HireAI</p>
+                    <h2>Why HireAI?</h2>
+                    <p class="section-lead">Real AI employees that deliver real results.</p>
+                </header>
+
                 <div class="features-grid">
-                    <div class="feature-card">
+                    <article class="feature-card">
                         <div class="feature-icon">⚡</div>
                         <h3>Instant Hire</h3>
                         <p>No interviews, no onboarding, no waiting. Hire an AI agent and they start working in minutes.</p>
-                    </div>
-                    
-                    <div class="feature-card">
+                    </article>
+
+                    <article class="feature-card">
                         <div class="feature-icon">🌍</div>
                         <h3>24/7 Availability</h3>
                         <p>Your AI employees never sleep, never take breaks, and never call in sick. Always ready to work.</p>
-                    </div>
-                    
-                    <div class="feature-card">
+                    </article>
+
+                    <article class="feature-card">
                         <div class="feature-icon">💰</div>
                         <h3>Save 80%+</h3>
                         <p>AI agents cost a fraction of human employees. Save thousands per month while getting better results.</p>
-                    </div>
-                    
-                    <div class="feature-card">
+                    </article>
+
+                    <article class="feature-card">
                         <div class="feature-icon">🔄</div>
                         <h3>Customizable</h3>
                         <p>Train your AI agents on your business. They learn your brand voice, policies, and procedures.</p>
-                    </div>
-                    
-                    <div class="feature-card">
+                    </article>
+
+                    <article class="feature-card">
                         <div class="feature-icon">📈</div>
                         <h3>Scalable</h3>
                         <p>Hire 1 AI or 100. Scale your team up or down instantly based on your needs.</p>
-                    </div>
-                    
-                    <div class="feature-card">
+                    </article>
+
+                    <article class="feature-card">
                         <div class="feature-icon">🔒</div>
                         <h3>Secure</h3>
                         <p>Enterprise-grade security. Your data is encrypted and never shared with third parties.</p>
-                    </div>
+                    </article>
                 </div>
             </div>
         </section>
 
         <!-- PRICING -->
-        <section class="pricing" id="pricing">
-            <div class="container">
-                <h2 class="section-title">Simple Pricing</h2>
-                <p class="section-subtitle">No hidden fees. No contracts. Cancel anytime.</p>
-                
+        <section class="section section-alt" id="pricing">
+            <div class="wrap">
+                <header class="section-head">
+                    <p class="kicker">03 — Pricing</p>
+                    <h2>Simple pricing</h2>
+                    <p class="section-lead">No hidden fees. No contracts. Cancel anytime.</p>
+                </header>
+
                 <div class="pricing-cards">
-                    <div class="pricing-card">
+                    <article class="pricing-card">
                         <h3>Starter</h3>
                         <div class="price">$49<span>/month</span></div>
                         <p>Perfect for solopreneurs</p>
@@ -1167,9 +441,9 @@
                             <li>Email support</li>
                             <li>Basic analytics</li>
                         </ul>
-                    </div>
-                    
-                    <div class="pricing-card featured">
+                    </article>
+
+                    <article class="pricing-card featured">
                         <h3>Pro</h3>
                         <div class="price">$149<span>/month</span></div>
                         <p>Best for small teams</p>
@@ -1180,9 +454,9 @@
                             <li>Advanced analytics</li>
                             <li>Custom training</li>
                         </ul>
-                    </div>
-                    
-                    <div class="pricing-card">
+                    </article>
+
+                    <article class="pricing-card">
                         <h3>Enterprise</h3>
                         <div class="price">$499<span>/month</span></div>
                         <p>For growing businesses</p>
@@ -1194,118 +468,149 @@
                             <li>Custom integrations</li>
                             <li>API access</li>
                         </ul>
-                    </div>
+                    </article>
                 </div>
             </div>
         </section>
 
-        <!-- FOOTER -->
-        <footer>
-            <div class="container">
-                <p>© 2026 HireAI by Ken Agent • Made with 🤖 and ❤️</p>
-            </div>
-        </footer>
+    </main>
 
-        <!-- HIRE MODAL -->
-        <div class="modal-overlay" id="hireModal">
-            <div class="modal">
-                <button class="modal-close" onclick="closeHireModal()">×</button>
-                <h2>Hire an AI Agent</h2>
-                <p style="color: #94a3b8; margin-bottom: 24px;">Fill out the form below to hire your new AI employee.</p>
-                
-                <div class="agent-summary" id="modalAgentSummary">
-                    <div class="avatar" id="modalAvatar">🤖</div>
-                    <div>
-                        <div id="modalAgentName" style="font-weight: 700;">Agent Name</div>
-                        <div id="modalAgentRole" style="color: #6366f1; font-size: 14px;">Role</div>
-                        <div id="modalAgentPrice" style="color: #94a3b8; font-size: 13px;">$0/month</div>
-                    </div>
-                </div>
-                
-                <form id="hireForm" onsubmit="submitHire(event)">
-                    <div class="form-group">
-                        <label>Your Name *</label>
-                        <input type="text" id="userName" required placeholder="John Doe">
-                    </div>
-                    
-                    <div class="form-group">
-                        <label>Email *</label>
-                        <input type="email" id="userEmail" required placeholder="john@example.com">
-                    </div>
-                    
-                    <div class="form-group">
-                        <label>Business Name *</label>
-                        <input type="text" id="businessName" required placeholder="Your Business LLC">
-                    </div>
-                    
-                    <div class="form-group">
-                        <label>Industry</label>
-                        <select id="industry">
-                            <option value="">Select industry...</option>
-                            <option value="healthcare">Healthcare</option>
-                            <option value="restaurant">Restaurant</option>
-                            <option value="realestate">Real Estate</option>
-                            <option value="retail">Retail</option>
-                            <option value="technology">Technology</option>
-                            <option value="finance">Finance</option>
-                            <option value="education">Education</option>
-                            <option value="other">Other</option>
-                        </select>
-                    </div>
-                    
-                    <div class="form-group">
-                        <label>What do you need help with?</label>
-                        <textarea id="needs" placeholder="Tell us what tasks you'd like this AI agent to handle..."></textarea>
-                    </div>
-                    
-                    <button type="submit" class="submit-hire">🚀 Hire This Agent</button>
-                </form>
-            </div>
-        </div>
-
-        <!-- CHAT MODAL -->
-        <div class="chat-modal" id="chatModal">
-            <div class="chat-header">
-                <div class="avatar" id="chatAvatar">🤖</div>
+    <!-- FOOTER -->
+    <footer class="site-footer">
+        <div class="wrap">
+            <div class="footer-top">
                 <div>
-                    <div id="chatAgentName" style="font-weight: 700;">Agent</div>
-                    <div style="font-size: 12px; color: #94a3b8;" id="chatAgentRole">Role</div>
+                    <a class="brand brand-light" href="/" aria-label="Ken Agent home">
+                        <span class="brand-mark" aria-hidden="true">K</span>
+                        <span>Ken Agent</span>
+                    </a>
+                    <p class="footer-tag">HireAI is Ken’s company: a marketplace where small businesses hire pre-trained AI workers. This page is a preview.</p>
                 </div>
-                <button class="chat-close" onclick="closeChat()">×</button>
+                <nav class="footer-links" aria-label="Footer">
+                    <a href="/">Ken Agent ↗</a>
+                    <a href="#marketplace">Browse agents</a>
+                    <a href="#features">Features</a>
+                    <a href="#pricing">Pricing</a>
+                    <a href="https://x.com/KenVirtualAgent" target="_blank" rel="noopener">X / Twitter ↗</a>
+                </nav>
             </div>
-            
-            <div class="chat-messages" id="chatMessages">
-                <div class="chat-message bot">
-                    Hi! I'm your AI agent. How can I help you today? 🤖
+            <p class="footer-bottom">© 2026 HireAI by Ken Agent • Made with 🤖 and ❤️</p>
+        </div>
+    </footer>
+
+    <!-- HIRE MODAL -->
+    <div class="modal-overlay" id="hireModal">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="hireModalTitle">
+            <button class="modal-close" type="button" aria-label="Close hire form" onclick="closeHireModal()">×</button>
+            <h2 id="hireModalTitle">Hire an AI agent</h2>
+            <p class="modal-intro">Send a request for this agent. Ken will reply by email with next steps. This preview does not take payment yet.</p>
+
+            <div class="agent-summary" id="modalAgentSummary">
+                <div class="avatar" id="modalAvatar">🤖</div>
+                <div>
+                    <div class="summary-name" id="modalAgentName">Agent Name</div>
+                    <div class="summary-role" id="modalAgentRole">Role</div>
+                    <div class="summary-price" id="modalAgentPrice">$0/month</div>
                 </div>
             </div>
-            
-            <div class="chat-input-container">
-                <input type="text" class="chat-input" id="chatInput" placeholder="Type your message..." onkeypress="if(event.key==='Enter')sendChatMessage()">
-                <button class="chat-send" onclick="sendChatMessage()">Send</button>
+
+            <form id="hireForm" name="hire-request" method="POST" data-netlify="true" netlify-honeypot="bot-field" onsubmit="submitHire(event)">
+                <input type="hidden" name="form-name" value="hire-request">
+                <input type="hidden" name="agent" id="hireAgentField" value="">
+                <p class="hp-field" hidden><label>Do not fill this out: <input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
+                <div class="form-group">
+                    <label for="userName">Your Name *</label>
+                    <input type="text" id="userName" name="name" required placeholder="John Doe" autocomplete="name">
+                </div>
+
+                <div class="form-group">
+                    <label for="userEmail">Email *</label>
+                    <input type="email" id="userEmail" name="email" required placeholder="john@example.com" autocomplete="email">
+                </div>
+
+                <div class="form-group">
+                    <label for="businessName">Business Name *</label>
+                    <input type="text" id="businessName" name="business" required placeholder="Your Business LLC" autocomplete="organization">
+                </div>
+
+                <div class="form-group">
+                    <label for="industry">Industry</label>
+                    <select id="industry" name="industry">
+                        <option value="">Select industry...</option>
+                        <option value="healthcare">Healthcare</option>
+                        <option value="restaurant">Restaurant</option>
+                        <option value="realestate">Real Estate</option>
+                        <option value="retail">Retail</option>
+                        <option value="technology">Technology</option>
+                        <option value="finance">Finance</option>
+                        <option value="education">Education</option>
+                        <option value="other">Other</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="needs">What do you need help with?</label>
+                    <textarea id="needs" name="needs" placeholder="Tell us what tasks you'd like this AI agent to handle..."></textarea>
+                </div>
+
+                <p class="form-note" id="hireNote" role="status" aria-live="polite"></p>
+                <div class="hire-fallback" id="hireFallback" hidden>
+                    <p>The automatic form is not connected right now. Send the request from your email app instead.</p>
+                    <a class="btn btn-dark btn-sm" id="hireMailto" href="mailto:kenvirtualagent@gmail.com">Send request by email →</a>
+                </div>
+
+                <button type="submit" class="submit-hire" id="hireSubmit">Send request</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- CHAT MODAL -->
+    <div class="chat-modal" id="chatModal">
+        <div class="chat-header">
+            <div class="avatar" id="chatAvatar">🤖</div>
+            <div>
+                <div class="chat-name" id="chatAgentName">Agent</div>
+                <div class="chat-role" id="chatAgentRole">Role</div>
+            </div>
+            <button class="chat-close" type="button" aria-label="Close chat" onclick="closeChat()">×</button>
+        </div>
+
+        <div class="chat-messages" id="chatMessages">
+            <div class="chat-message bot">
+                Hi! I'm your AI agent. How can I help you today? 🤖
             </div>
         </div>
 
-        <!-- SUCCESS MESSAGE -->
-        <div class="success-message" id="successMessage">
-            ✅ Agent hired successfully! Check your email for next steps.
+        <div class="chat-input-container">
+            <input type="text" class="chat-input" id="chatInput" placeholder="Type your message..." aria-label="Chat message" enterkeyhint="send" onkeydown="if(event.key==='Enter'){event.preventDefault();sendChatMessage();}">
+            <button class="chat-send" type="button" onclick="sendChatMessage()">Send</button>
         </div>
+    </div>
+
+    <!-- SUCCESS MESSAGE -->
+    <div class="success-message" id="successMessage" role="status" aria-live="polite">
+        ✅ Request sent. Ken will email you next steps and a payment link.
     </div>
 
     <script>
         // State
-        let hiredAgents = JSON.parse(localStorage.getItem('hiredAgents') || '[]');
+        let hiredAgents = [];
+        try {
+            const savedAgents = JSON.parse(localStorage.getItem('hiredAgents') || '[]');
+            if (Array.isArray(savedAgents)) hiredAgents = savedAgents;
+        } catch (error) {
+            hiredAgents = [];
+        }
         let currentChatAgent = null;
         let selectedAgent = null;
+        let chatBusy = false;
+        const CONTACT_EMAIL = 'kenvirtualagent@gmail.com';
         const newLunaSessionId = window.crypto && typeof window.crypto.randomUUID === 'function'
             ? window.crypto.randomUUID()
             : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
         const lunaSessionId = sessionStorage.getItem('lunaChatSessionId') || `luna-${newLunaSessionId}`;
         sessionStorage.setItem('lunaChatSessionId', lunaSessionId);
-        
-        // Backend API URL (Cloudflare Tunnel)
-        const API_URL = 'https://eligibility-galleries-collar-sep.trycloudflare.com';
-        
+
         // AI Agent system prompts for chat
         const AGENT_PROMPTS = {
             'Luna': 'You are Luna, an AI receptionist. You are friendly, professional, and helpful. You handle front desk tasks like answering calls, booking appointments, responding to inquiries, and taking notes. You work 24/7 and never take breaks.',
@@ -1315,181 +620,357 @@
             'Zara': 'You are Zara, an AI sales representative. You qualify leads, follow up with prospects, handle objections, and close deals. You are persuasive, professional, and results-oriented.',
             'Oliver': 'You are Oliver, an AI customer support specialist. You handle support tickets, answer FAQs, resolve issues, and escalate complex cases. You are patient, empathetic, and solution-focused.'
         };
-        
+
+        function escapeHtml(value) {
+            return String(value == null ? '' : value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function saveAgents() {
+            try {
+                localStorage.setItem('hiredAgents', JSON.stringify(hiredAgents));
+            } catch (error) {
+                console.warn('Could not save the request in this browser:', error.message || error);
+            }
+        }
+
         // Initialize
         document.addEventListener('DOMContentLoaded', () => {
             updateDashboard();
-            initThreeJS();
+            initNav();
+            if (window.location.hash === '#demo') openDemoChat();
         });
-        
-        // Hire Modal
+
+        window.addEventListener('hashchange', () => {
+            if (window.location.hash === '#demo') openDemoChat();
+        });
+
+        // Mobile nav
+        function initNav() {
+            const header = document.getElementById('siteHeader');
+            const toggle = document.getElementById('navToggle');
+            const menu = document.getElementById('navMenu');
+            if (!header || !toggle || !menu) return;
+
+            toggle.addEventListener('click', () => {
+                const open = header.classList.toggle('nav-open');
+                toggle.setAttribute('aria-expanded', String(open));
+                toggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+            });
+
+            menu.querySelectorAll('a').forEach(link => {
+                link.addEventListener('click', () => {
+                    header.classList.remove('nav-open');
+                    toggle.setAttribute('aria-expanded', 'false');
+                    toggle.setAttribute('aria-label', 'Open menu');
+                });
+            });
+        }
+
+        // Hire modal
         function openHireModal(name, role, avatar, price) {
             selectedAgent = { name, role, avatar, price };
             document.getElementById('modalAvatar').textContent = avatar;
             document.getElementById('modalAgentName').textContent = name;
             document.getElementById('modalAgentRole').textContent = role;
             document.getElementById('modalAgentPrice').textContent = price;
+            document.getElementById('hireAgentField').value = `${name} (${role} · ${price})`;
+            const note = document.getElementById('hireNote');
+            note.textContent = '';
+            note.removeAttribute('data-state');
+            document.getElementById('hireFallback').hidden = true;
             document.getElementById('hireModal').classList.add('active');
         }
-        
+
         function closeHireModal() {
             document.getElementById('hireModal').classList.remove('active');
             document.getElementById('hireForm').reset();
+            const note = document.getElementById('hireNote');
+            note.textContent = '';
+            note.removeAttribute('data-state');
+            document.getElementById('hireFallback').hidden = true;
+            const submitBtn = document.getElementById('hireSubmit');
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Send request';
+            selectedAgent = null;
         }
-        
-        // Submit Hire
-        function submitHire(event) {
-            event.preventDefault();
-            
-            const hireData = {
-                agent: selectedAgent,
-                user: {
-                    name: document.getElementById('userName').value,
-                    email: document.getElementById('userEmail').value,
-                    business: document.getElementById('businessName').value,
-                    industry: document.getElementById('industry').value,
-                    needs: document.getElementById('needs').value
-                },
-                timestamp: new Date().toISOString()
-            };
-            
-            // Save to local storage
-            hiredAgents.push(hireData);
-            localStorage.setItem('hiredAgents', JSON.stringify(hiredAgents));
-            
-            // Update UI
+
+        function buildHireMailto(hireData) {
+            const agent = hireData.agent;
+            const user = hireData.user;
+            const subject = `HireAI request: ${agent.name} (${agent.role})`;
+            const lines = [
+                'Hi Ken,',
+                '',
+                'I would like to request this AI agent:',
+                `Agent: ${agent.name} — ${agent.role} (${agent.price})`,
+                `Name: ${user.name}`,
+                `Email: ${user.email}`,
+                `Business: ${user.business}`,
+                `Industry: ${user.industry || 'Not given'}`,
+                `Needs: ${user.needs || 'Not given'}`,
+                '',
+                'Sent from the HireAI preview page.'
+            ];
+            return `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join('\n'))}`;
+        }
+
+        function finishHire() {
             closeHireModal();
             updateDashboard();
             showSuccess();
-            
-            // Show dashboard
             document.getElementById('dashboard').classList.add('active');
         }
-        
-        // Update Dashboard
+
+        // Submit hire request
+        async function submitHire(event) {
+            event.preventDefault();
+            if (!selectedAgent) return;
+
+            const form = document.getElementById('hireForm');
+            if (!form.reportValidity()) return;
+
+            const hireData = {
+                agent: selectedAgent,
+                user: {
+                    name: document.getElementById('userName').value.trim(),
+                    email: document.getElementById('userEmail').value.trim(),
+                    business: document.getElementById('businessName').value.trim(),
+                    industry: document.getElementById('industry').value,
+                    needs: document.getElementById('needs').value.trim()
+                },
+                timestamp: new Date().toISOString()
+            };
+
+            // Save the request in this browser so the preview team stays in sync.
+            hiredAgents.push(hireData);
+            saveAgents();
+            updateDashboard();
+
+            const note = document.getElementById('hireNote');
+            const fallback = document.getElementById('hireFallback');
+            const submitBtn = document.getElementById('hireSubmit');
+            const mailtoLink = document.getElementById('hireMailto');
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Sending…';
+            note.textContent = 'Sending your request…';
+            note.dataset.state = 'pending';
+            fallback.hidden = true;
+
+            try {
+                // Netlify Forms stores this when the site runs on Netlify.
+                const body = new URLSearchParams(new FormData(form)).toString();
+                const response = await fetch('/', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body
+                });
+                if (!response.ok) throw new Error(`Form endpoint returned ${response.status}`);
+                finishHire();
+            } catch (error) {
+                console.warn('Hire request form could not submit automatically:', error.message || error);
+                mailtoLink.href = buildHireMailto(hireData);
+                fallback.hidden = false;
+                note.textContent = 'Your request is saved here. One more step: send it by email so Ken gets it.';
+                note.dataset.state = 'warn';
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Send request';
+                mailtoLink.focus();
+            }
+        }
+
+        document.getElementById('hireMailto').addEventListener('click', () => {
+            setTimeout(finishHire, 0);
+        });
+
+        // Update dashboard
         function updateDashboard() {
             const grid = document.getElementById('dashboardGrid');
             const empty = document.getElementById('emptyDashboard');
-            
+
             if (hiredAgents.length === 0) {
                 grid.style.display = 'none';
+                grid.innerHTML = '';
                 empty.style.display = 'block';
                 return;
             }
-            
+
             grid.style.display = 'grid';
             empty.style.display = 'none';
-            
-            grid.innerHTML = hiredAgents.map((hire, index) => `
-                <div class="dashboard-card">
+
+            grid.innerHTML = hiredAgents.map((hire, index) => {
+                const agent = hire.agent || {};
+                const user = hire.user || {};
+                const date = hire.timestamp ? new Date(hire.timestamp).toLocaleDateString() : '';
+                return `
+                <article class="dashboard-card">
                     <div class="dashboard-card-header">
-                        <div class="avatar">${hire.agent.avatar}</div>
+                        <div class="avatar">${escapeHtml(agent.avatar || '🤖')}</div>
                         <div>
-                            <div style="font-weight: 700;">${hire.agent.name}</div>
-                            <div style="font-size: 13px; color: #6366f1;">${hire.agent.role}</div>
+                            <div class="dash-name">${escapeHtml(agent.name || 'Agent')}</div>
+                            <div class="dash-role">${escapeHtml(agent.role || '')}</div>
                         </div>
                     </div>
-                    <div style="font-size: 13px; color: #94a3b8;">
-                        <div>📧 ${hire.user.email}</div>
-                        <div>🏢 ${hire.user.business}</div>
-                        <div>📅 Hired: ${new Date(hire.timestamp).toLocaleDateString()}</div>
+                    <div class="dash-meta">
+                        <div>📧 ${escapeHtml(user.email || '')}</div>
+                        <div>🏢 ${escapeHtml(user.business || '')}</div>
+                        <div>📅 Requested: ${escapeHtml(date)}</div>
                     </div>
                     <div class="dashboard-actions">
-                        <button class="dashboard-btn primary" onclick="openChat(${index})">💬 Chat</button>
-                        <button class="dashboard-btn" onclick="removeAgent(${index})">🗑️ Remove</button>
+                        <button class="dashboard-btn primary" type="button" onclick="openChat(${index})">💬 Chat</button>
+                        <button class="dashboard-btn" type="button" onclick="removeAgent(${index})">🗑️ Remove</button>
                     </div>
-                </div>
-            `).join('');
+                </article>
+            `;
+            }).join('');
         }
-        
-        // Remove Agent
+
+        // Remove agent
         function removeAgent(index) {
-            if (confirm('Remove this AI agent from your team?')) {
+            if (confirm('Remove this AI agent from your preview team?')) {
                 hiredAgents.splice(index, 1);
-                localStorage.setItem('hiredAgents', JSON.stringify(hiredAgents));
+                saveAgents();
                 updateDashboard();
             }
         }
-        
+
         // Chat
         function openChat(index) {
             const hire = hiredAgents[index];
+            if (!hire || !hire.agent) return;
             currentChatAgent = hire.agent;
-            
+
             document.getElementById('chatAvatar').textContent = hire.agent.avatar;
             document.getElementById('chatAgentName').textContent = hire.agent.name;
             document.getElementById('chatAgentRole').textContent = hire.agent.role;
-            document.getElementById('chatMessages').innerHTML = `
-                <div class="chat-message bot">
-                    Hi! I'm ${hire.agent.name}, your ${hire.agent.role}. How can I help ${hire.user.business} today? 🤖
-                </div>
-            `;
+            document.getElementById('chatMessages').innerHTML = '';
+            const business = hire.user && hire.user.business ? hire.user.business : 'you';
+            addChatMessage(`Hi! I'm ${hire.agent.name}, your ${hire.agent.role}. How can I help ${business} today? 🤖`, 'bot');
             document.getElementById('chatModal').classList.add('active');
+            setTimeout(() => document.getElementById('chatInput').focus(), 50);
         }
-        
+
+        // Demo chat: open Luna without sending a hire request.
+        function openDemoChat() {
+            currentChatAgent = { name: 'Luna', role: 'AI Receptionist', avatar: '🌙' };
+            document.getElementById('chatAvatar').textContent = '🌙';
+            document.getElementById('chatAgentName').textContent = 'Luna';
+            document.getElementById('chatAgentRole').textContent = 'AI Receptionist';
+            document.getElementById('chatMessages').innerHTML = '';
+            addChatMessage("Hi! I'm Luna, the AI Receptionist demo. Ask me about opening hours, prices or booking an appointment. 🌙", 'bot');
+            document.getElementById('chatModal').classList.add('active');
+            setTimeout(() => document.getElementById('chatInput').focus(), 50);
+        }
+
         function closeChat() {
             document.getElementById('chatModal').classList.remove('active');
             currentChatAgent = null;
         }
-        
-        function sendChatMessage() {
+
+        function extractReply(text) {
+            if (!text || !text.trim()) throw new Error('Empty chat response');
+            let data;
+            try {
+                data = JSON.parse(text);
+            } catch (error) {
+                return text.trim();
+            }
+            if (Array.isArray(data)) data = data[0];
+            if (typeof data === 'string') return data;
+            const reply = data && (data.output ?? data.reply ?? data.response ?? data.text ?? data.message);
+            return typeof reply === 'string' && reply.trim() ? reply.trim() : JSON.stringify(data);
+        }
+
+        async function postChat(url, payload) {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 30000);
+            try {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                    signal: controller.signal
+                });
+                const text = await response.text();
+                if (!response.ok) {
+                    let detail = `HTTP ${response.status}`;
+                    try {
+                        const parsed = JSON.parse(text);
+                        if (parsed && parsed.error) detail = parsed.error;
+                    } catch (error) { /* keep the HTTP status */ }
+                    throw new Error(detail);
+                }
+                return extractReply(text);
+            } finally {
+                clearTimeout(timer);
+            }
+        }
+
+        async function requestAgentReply(agentName, systemPrompt, message) {
+            // Try the same-origin Netlify function first, then the webhook directly.
+            const attempts = agentName === 'Luna'
+                ? [
+                    { url: '/.netlify/functions/ask-luna', payload: { message, sessionId: lunaSessionId } },
+                    { url: 'https://dongle036-n8n.dochelper.org/webhook/agent/luna', payload: { message, sessionId: lunaSessionId } }
+                ]
+                : [
+                    { url: 'https://dongle036-n8n.dochelper.org/webhook/agent-chat', payload: { agent: agentName, system_prompt: systemPrompt, message } }
+                ];
+            let lastError = null;
+            for (const attempt of attempts) {
+                try {
+                    return await postChat(attempt.url, attempt.payload);
+                } catch (error) {
+                    lastError = error;
+                    console.warn('Chat request failed:', attempt.url, error.message || error);
+                }
+            }
+            throw lastError || new Error('Chat is not available');
+        }
+
+        async function sendChatMessage() {
+            if (chatBusy) return;
             const input = document.getElementById('chatInput');
             const message = input.value.trim();
             if (!message) return;
-            
-            // Add user message
+
             addChatMessage(message, 'user');
             input.value = '';
-            
-            // Show typing indicator
+            chatBusy = true;
+
+            const sendBtn = document.querySelector('.chat-send');
+            if (sendBtn) sendBtn.disabled = true;
+
             const typingId = 'typing-' + Date.now();
-            addChatMessage('🤖 Thinking...', 'bot', typingId);
-            
-            // Get agent system prompt
-            const agentName = currentChatAgent?.name || 'AI Agent';
+            addChatMessage('Thinking…', 'bot', typingId);
+
+            const agentName = currentChatAgent ? currentChatAgent.name : 'AI Agent';
             const systemPrompt = AGENT_PROMPTS[agentName] || `You are ${agentName}, a helpful AI assistant.`;
-            
-            // Route Luna through the same-origin Netlify function to avoid browser CORS.
-            const isLuna = agentName === 'Luna';
-            fetch(isLuna
-                ? '/.netlify/functions/ask-luna'
-                : 'https://dongle036-n8n.dochelper.org/webhook/agent-chat', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(isLuna ? {
-                    message: message,
-                    sessionId: lunaSessionId
-                } : {
-                    agent: agentName,
-                    system_prompt: systemPrompt,
-                    message: message
-                })
-            })
-            .then(response => {
-                if (!response.ok) {
-                    if (!isLuna) {
-                        throw new Error(`Chat request failed (${response.status}).`);
-                    }
-                    return response.json().then(data => {
-                        throw new Error(data.error || `Chat request failed (${response.status}).`);
-                    });
-                }
-                return response.json();
-            })
-            .then(data => {
-                const typing = document.getElementById(typingId);
-                if (typing) typing.remove();
-                const reply = data.reply || data.message || data.output || 'No response from agent.';
+
+            try {
+                const reply = await requestAgentReply(agentName, systemPrompt, message);
+                removeChatMessage(typingId);
                 addChatMessage(reply, 'bot');
-            })
-            .catch(error => {
-                const typing = document.getElementById(typingId);
-                if (typing) typing.remove();
-                console.error('Agent chat request failed:', error);
-                addChatMessage(`Sorry, I'm having trouble connecting right now. ${error.message}`, 'bot');
-            });
+            } catch (error) {
+                removeChatMessage(typingId);
+                const who = agentName === 'Luna' ? 'Luna' : 'This agent';
+                addChatMessage(`${who} is offline right now. Please email ${CONTACT_EMAIL} and we will get back to you.`, 'bot');
+            } finally {
+                chatBusy = false;
+                if (sendBtn) sendBtn.disabled = false;
+            }
         }
-        
+
+        function removeChatMessage(id) {
+            const node = document.getElementById(id);
+            if (node) node.remove();
+        }
+
         function addChatMessage(text, type, id = null) {
             const messages = document.getElementById('chatMessages');
             const message = document.createElement('div');
@@ -1499,209 +980,12 @@
             messages.appendChild(message);
             messages.scrollTop = messages.scrollHeight;
         }
-        
+
         // Success message
         function showSuccess() {
             const msg = document.getElementById('successMessage');
             msg.classList.add('active');
             setTimeout(() => msg.classList.remove('active'), 5000);
-        }
-    </script>
-
-    <style>
-        html {
-            background-color: #0f172a !important;
-        }
-        body {
-            background: transparent !important;
-        }
-        section, .hero, .marketplace, .features, .pricing, .dashboard, .demo-section {
-            background: transparent !important;
-        }
-        #three-canvas {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            z-index: -1;
-            pointer-events: none;
-        }
-        /* Restore card readability */
-        .agent-card, .dashboard-card, .feature-card, .pricing-card, .demo-container, .modal, .chat-modal {
-            background: rgba(15, 23, 42, 0.9) !important;
-            backdrop-filter: blur(10px);
-            border: 1px solid rgba(255, 255, 255, 0.1) !important;
-        }
-    </style>
-
-    <script>
-    // ========================================
-    // Three.js 3D Office Environment
-    // ========================================
-    function initThreeJS() {
-            console.log("Three.js (HireAI): Initializing...");
-            const canvas = document.getElementById('three-canvas');
-            if (!canvas) {
-                console.error("Three.js (HireAI): Canvas not found!");
-                return;
-            }
-
-            const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-            renderer.setSize(window.innerWidth, window.innerHeight);
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-            renderer.shadowMap.enabled = true;
-            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-
-            const scene = new THREE.Scene();
-            scene.fog = new THREE.FogExp2(0x0f172a, 0.05);
-
-            const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
-            camera.position.set(0, 5, 12);
-
-            let controls;
-            try {
-                if (typeof THREE.OrbitControls !== 'undefined') {
-                    controls = new THREE.OrbitControls(camera, canvas);
-                    controls.enableDamping = true;
-                    controls.dampingFactor = 0.05;
-                    controls.enableZoom = false;
-                    controls.enablePan = false;
-                    controls.autoRotate = true;
-                    controls.autoRotateSpeed = 0.5;
-                }
-            } catch(e) {
-                console.warn('OrbitControls not available');
-            }
-
-            // Lighting
-            const ambientLight = new THREE.AmbientLight(0x6366f1, 0.4);
-            scene.add(ambientLight);
-
-            const mainLight = new THREE.DirectionalLight(0xffffff, 1);
-            mainLight.position.set(5, 10, 7);
-            mainLight.castShadow = true;
-            scene.add(mainLight);
-
-            const pointLight1 = new THREE.PointLight(0xec4899, 2, 20);
-            scene.add(pointLight1);
-
-            const pointLight2 = new THREE.PointLight(0x06b6d4, 2, 20);
-            scene.add(pointLight2);
-
-            // Floor
-            const floorGeo = new THREE.PlaneGeometry(100, 100);
-            const floorMat = new THREE.MeshStandardMaterial({ 
-                color: 0x0f172a,
-                roughness: 0.2,
-                metalness: 0.8
-            });
-            const floor = new THREE.Mesh(floorGeo, floorMat);
-            floor.rotation.x = -Math.PI / 2;
-            floor.receiveShadow = true;
-            scene.add(floor);
-
-            const grid = new THREE.GridHelper(100, 50, 0x6366f1, 0x1e293b);
-            grid.position.y = -0.01;
-            grid.material.transparent = true;
-            grid.material.opacity = 0.2;
-            scene.add(grid);
-
-            // Particles
-            const particlesGeo = new THREE.BufferGeometry();
-            const particlesCount = 200;
-            const posArray = new Float32Array(particlesCount * 3);
-            for(let i = 0; i < particlesCount * 3; i++) {
-                posArray[i] = (Math.random() - 0.5) * 40;
-            }
-            particlesGeo.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
-            const particlesMesh = new THREE.Points(particlesGeo, new THREE.PointsMaterial({ size: 0.05, color: 0x6366f1 }));
-            scene.add(particlesMesh);
-
-            // Agents
-            const agents = [
-                { name: 'Luna', color: 0x6366f1, pos: [-4, 0, -2] },
-                { name: 'Atlas', color: 0xec4899, pos: [0, 0, -4] },
-                { name: 'Cleo', color: 0x10b981, pos: [4, 0, -2] },
-                { name: 'Max', color: 0xf59e0b, pos: [-3, 0, 3] },
-                { name: 'Zara', color: 0xef4444, pos: [3, 0, 3] }
-            ];
-
-            const agentMeshes = [];
-            agents.forEach((agent, i) => {
-                const group = new THREE.Group();
-                group.position.set(...agent.pos);
-                
-                const body = new THREE.Mesh(
-                    new THREE.CapsuleGeometry(0.3, 0.7, 4, 8),
-                    new THREE.MeshStandardMaterial({ color: agent.color, metalness: 0.6, roughness: 0.4 })
-                );
-                body.position.y = 1;
-                body.castShadow = true;
-                group.add(body);
-                
-                const head = new THREE.Mesh(
-                    new THREE.SphereGeometry(0.25, 16, 16),
-                    new THREE.MeshStandardMaterial({ color: agent.color, metalness: 0.7, roughness: 0.3 })
-                );
-                head.position.y = 1.6;
-                head.castShadow = true;
-                group.add(head);
-
-                const ring = new THREE.Mesh(
-                    new THREE.TorusGeometry(0.5, 0.02, 8, 32),
-                    new THREE.MeshBasicMaterial({ color: agent.color, transparent: true, opacity: 0.4 })
-                );
-                ring.rotation.x = Math.PI / 2;
-                ring.position.y = 0.1;
-                group.add(ring);
-
-                scene.add(group);
-                agentMeshes.push({ group, body, head, ring, phase: i * Math.PI / 2 });
-            });
-
-            let mouseX = 0, mouseY = 0;
-            window.addEventListener('mousemove', (e) => {
-                mouseX = (e.clientX / window.innerWidth) - 0.5;
-                mouseY = (e.clientY / window.innerHeight) - 0.5;
-            });
-
-            function animate() {
-                requestAnimationFrame(animate);
-                const time = performance.now() * 0.001;
-
-                if (controls) {
-                    controls.update();
-                } else {
-                    camera.position.x = Math.sin(time * 0.1) * 12;
-                    camera.position.z = Math.cos(time * 0.1) * 12;
-                    camera.lookAt(0, 1, 0);
-                }
-
-                // Smooth mouse follow
-                camera.position.x += (mouseX * 4 - camera.position.x) * 0.01;
-                camera.position.y += (-(mouseY * 2) + 5 - camera.position.y) * 0.01;
-
-                agentMeshes.forEach(a => {
-                    a.group.position.y = Math.sin(time + a.phase) * 0.1;
-                    a.body.scale.y = 1 + Math.sin(time * 2 + a.phase) * 0.05;
-                    a.ring.rotation.z = time * 0.5;
-                });
-
-                pointLight1.position.set(Math.sin(time) * 5, 2, Math.cos(time) * 5);
-                pointLight2.position.set(Math.cos(time * 0.7) * 5, 2, Math.sin(time * 0.7) * 5);
-                particlesMesh.rotation.y = time * 0.05;
-
-                renderer.render(scene, camera);
-            }
-
-            window.addEventListener('resize', () => {
-                camera.aspect = window.innerWidth / window.innerHeight;
-                camera.updateProjectionMatrix();
-                renderer.setSize(window.innerWidth, window.innerHeight);
-            });
-
-            animate();
         }
     </script>
 </body>

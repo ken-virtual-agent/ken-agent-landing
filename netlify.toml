@@ -6,3 +6,34 @@
 
 [functions]
   directory = "netlify/functions"
+
+# Old pages were removed. Send visitors to the matching part of the site.
+[[redirects]]
+  from = "/calculator.html"
+  to = "/#calculator"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/sports-enhanced.html"
+  to = "/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/three-test.html"
+  to = "/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/warroom"
+  to = "/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/warroom/*"
+  to = "/"
+  status = 301
+  force = true
