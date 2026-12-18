@@ -103,8 +103,8 @@ test("uses the Meta Model API when MODEL_API_KEY is set", async () => {
   assert.equal(seen.options.headers.Authorization, "Bearer test-key-not-real");
   assert.equal(seen.body.model, "muse-wonder-1.0");
   assert.equal(seen.body.stream, false);
-  assert.equal(seen.body.reasoning_effort, "medium");
-  assert.equal(seen.body.max_completion_tokens, 1600);
+  assert.equal(seen.body.reasoning_effort, "low");
+  assert.equal(seen.body.max_completion_tokens, 1200);
   assert.equal(seen.body.messages[0].role, "developer");
   assert.match(seen.body.messages[0].content, /Research Agent/);
   assert.deepEqual(seen.body.messages.slice(1), [
@@ -124,7 +124,7 @@ test("uses follow-up limits on Meta Model API calls", async () => {
 
   const result = await call({ ...validBody(), kind: "followup" });
   assert.equal(result.statusCode, 200);
-  assert.equal(seen.max_completion_tokens, 400);
+  assert.equal(seen.max_completion_tokens, 350);
   assert.equal(seen.reasoning_effort, "minimal");
   delete process.env.MODEL_API_KEY;
 });
@@ -186,6 +186,7 @@ test("falls back to the OpenAI-compatible host when no key is set", async () => 
   assert.equal(seen.body.messages[0].role, "system");
   assert.match(seen.body.messages[0].content, /Support Agent/);
   assert.equal(seen.body.stream, false);
+  assert.equal(seen.body.max_tokens, 220);
 });
 
 test("hides upstream errors and empty replies behind a generic 502", async () => {

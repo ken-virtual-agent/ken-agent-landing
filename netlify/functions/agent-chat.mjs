@@ -53,12 +53,20 @@ const isRateLimited = (clientId) => {
   return false;
 };
 
+// Netlify stops this synchronous function at 30 seconds. Upstream calls use a
+// 25-26 second limit and small reply caps so we return a clean 504 (and the
+// browser refunds the credits) before the platform cuts the request.
+const META_TIMEOUT_MS = 25000;
+const OLLAMA_TIMEOUT_MS = 26000;
+const OLLAMA_MAX_TASK_TOKENS = 220;
+const OLLAMA_MAX_FOLLOWUP_TOKENS = 160;
+
 const AGENTS = {
   research: {
     name: "Research Agent",
-    reasoningEffort: "medium",
-    maxCompletionTokens: 1600,
-    followUpTokens: 900,
+    reasoningEffort: "low",
+    maxCompletionTokens: 1200,
+    followUpTokens: 700,
     systemPrompt: [
       "You are the Research Agent for HireAI, a marketplace where small teams hire AI agents for one kind of work.",
       "Your job: turn the user's question into a short, useful research brief in Markdown.",
@@ -72,9 +80,9 @@ const AGENTS = {
   },
   marketing: {
     name: "Marketing Agent",
-    reasoningEffort: "low",
-    maxCompletionTokens: 900,
-    followUpTokens: 600,
+    reasoningEffort: "minimal",
+    maxCompletionTokens: 700,
+    followUpTokens: 450,
     systemPrompt: [
       "You are the Marketing Agent for HireAI, a marketplace where small teams hire AI agents for one kind of work.",
       "Your job: write practical marketing copy for the user's business, such as ads, social posts, email copy, headlines and calls to action.",
@@ -87,9 +95,9 @@ const AGENTS = {
   },
   business: {
     name: "Business Agent",
-    reasoningEffort: "medium",
-    maxCompletionTokens: 1300,
-    followUpTokens: 800,
+    reasoningEffort: "low",
+    maxCompletionTokens: 1000,
+    followUpTokens: 600,
     systemPrompt: [
       "You are the Business Agent for HireAI, a marketplace where small teams hire AI agents for one kind of work.",
       "Your job: help the user plan the work. You write one-page business plans, pricing models, cost breakdowns and practical operations checklists.",
@@ -104,8 +112,8 @@ const AGENTS = {
   support: {
     name: "Support Agent",
     reasoningEffort: "minimal",
-    maxCompletionTokens: 500,
-    followUpTokens: 400,
+    maxCompletionTokens: 400,
+    followUpTokens: 350,
     systemPrompt: [
       "You are the Support Agent for HireAI, a marketplace where small teams hire AI agents for one kind of work.",
       "Your job: draft customer support replies, FAQ answers and clear next steps for a support ticket.",
@@ -220,7 +228,7 @@ const callMetaModel = async (apiKey, agent, messages, kind) => {
         reasoning_effort: agent.reasoningEffort,
         stream: false,
       }),
-      signal: AbortSignal.timeout(55000),
+      signal: AbortSignal.timeout(META_TIMEOUT_MS),
     });
   } catch (error) {
     if (error && (error.name === "TimeoutError" || error.name === "AbortError")) {
@@ -236,7 +244,10 @@ const callMetaModel = async (apiKey, agent, messages, kind) => {
 const callOllama = async (agent, messages, kind) => {
   const url = (process.env.OLLAMA_CHAT_URL || "https://n8n.dochelper.org/v1/chat/completions").trim();
   const model = (process.env.OLLAMA_MODEL || "llama3.1:latest").trim();
-  const maxTokens = Math.min(kind === "followup" ? agent.followUpTokens : agent.maxCompletionTokens, 700);
+  const maxTokens = Math.min(
+    kind === "followup" ? agent.followUpTokens : agent.maxCompletionTokens,
+    kind === "followup" ? OLLAMA_MAX_FOLLOWUP_TOKENS : OLLAMA_MAX_TASK_TOKENS
+  );
 
   let response;
   try {
@@ -249,7 +260,7 @@ const callOllama = async (agent, messages, kind) => {
         max_tokens: maxTokens,
         stream: false,
       }),
-      signal: AbortSignal.timeout(45000),
+      signal: AbortSignal.timeout(OLLAMA_TIMEOUT_MS),
     });
   } catch (error) {
     if (error && (error.name === "TimeoutError" || error.name === "AbortError")) {

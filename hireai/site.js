@@ -126,7 +126,8 @@
     if (host.endsWith('netlify.app')) return ['/.netlify/functions/agent-chat'];
     return ['https://ken-agent-landing.netlify.app/.netlify/functions/agent-chat'];
   })();
-  const REQUEST_TIMEOUT_MS = 70000;
+  // Netlify stops the function at 30s. Wait a little longer for its JSON error.
+  const REQUEST_TIMEOUT_MS = 40000;
   const CONTACT_EMAIL = 'kenvirtualagent@gmail.com';
 
   let memoryState = null;

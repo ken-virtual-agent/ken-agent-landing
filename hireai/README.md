@@ -28,7 +28,8 @@ Clean paths come from folder `index.html` files. `/hireai/app/task/<id>` is rewr
 `netlify/functions/agent-chat.mjs` is the only place that calls an AI model. The browser posts `{ agent, kind, messages }` to the function. From `kenagent.xyz` (GitHub Pages) the page calls `https://ken-agent-landing.netlify.app/.netlify/functions/agent-chat`; when the site runs on a Netlify host, it calls `/.netlify/functions/agent-chat`.
 
 - If `MODEL_API_KEY` is set in the Netlify environment, the function calls the Meta Model API at `https://api.meta.ai/v1/chat/completions` with model `muse-wonder-1.0`. System prompts, token limits and reasoning effort live on the server; the browser never sends a system prompt.
-- Without `MODEL_API_KEY`, the function falls back to an OpenAI-compatible host (`OLLAMA_CHAT_URL`, default `https://n8n.dochelper.org/v1/chat/completions`, model `OLLAMA_MODEL`, default `llama3.1:latest`). Use the fallback for prototype testing only.
+- Without `MODEL_API_KEY`, the function falls back to an OpenAI-compatible host (`OLLAMA_CHAT_URL`, default `https://n8n.dochelper.org/v1/chat/completions`, model `OLLAMA_MODEL`, default `llama3.1:latest`). The fallback is slow and only for prototype testing. It uses small reply caps (220 tokens per task, 160 per follow-up).
+- Netlify stops this synchronous function at 30 seconds. Upstream calls have a 25-26 second limit, so the function returns a clean JSON error (504 or 502) in time for the browser to refund the credits. The browser waits up to 40 seconds.
 - The function allows CORS for POST and OPTIONS, checks the agent list and input size, keeps a small in-memory rate limit (12 requests per minute per client), and maps failures to 502, 504 or 429. Upstream error details are only logged on the server.
 - The old n8n webhooks and the `ask-luna` function were removed. They are no longer used.
 
