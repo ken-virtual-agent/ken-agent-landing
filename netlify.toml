@@ -7,6 +7,12 @@
 [functions]
   directory = "netlify/functions"
 
+# Task threads use a clean path. The page reads the task ID from the path.
+[[redirects]]
+  from = "/hireai/app/task/:id"
+  to = "/hireai/app/task/index.html"
+  status = 200
+
 # Old pages were removed. Send visitors to the matching part of the site.
 [[redirects]]
   from = "/calculator.html"

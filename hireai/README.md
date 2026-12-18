@@ -1,19 +1,64 @@
-# HireAI preview
+# HireAI MVP prototype
 
-`/hireai/` is a static page. It has no build step and no server code on GitHub Pages.
+`/hireai/` is a static prototype of the HireAI marketplace. A visitor picks a role agent, gives it a task, spends credits and gets a finished result back. There is no build step.
+
+## Pages
+
+- `/hireai/` — landing page: 4 agents, how it works, example work, safety rules, pricing and FAQ.
+- `/hireai/agents/<slug>/` — agent detail, sample tasks, limits and the task form. Slugs: `research`, `marketing`, `business`, `support`.
+- `/hireai/app/` — prototype dashboard: credit wallet, new task form and task history.
+- `/hireai/app/task/<id>` — task thread, result download, retry and follow-ups.
+- `/hireai/pricing/` — plans and credit costs.
+- `/hireai/login/` and `/hireai/signup/` — demo profile forms.
+
+Clean paths come from folder `index.html` files. `/hireai/app/task/<id>` is rewritten to `/hireai/app/task/index.html` on Netlify (see `netlify.toml`). On GitHub Pages, `404.html` redirects that path to `/hireai/app/task/?id=<id>`.
+
+## Prototype state and limits
+
+- Credits, tasks, results and the demo profile live in `localStorage` under `hireai:v1`. No card is charged and no account is created on a server.
+- A new browser starts with 40 demo credits. **Reset demo** on the dashboard restores 40 credits and deletes tasks; the demo profile is kept.
+- Credit costs: Support 1, Marketing 2, Business 3, Research 5. Follow-up messages cost 1 credit.
+- Credits are charged when a task starts or a follow-up is sent. If the request fails, the charge is refunded.
+- Agents only write text. They cannot send email, pay bills or open accounts. Results are labeled as AI-generated drafts.
+- The Research Agent cannot browse live sources in this phase. Its prompt tells it not to invent sources, links or statistics. Search grounding is a later phase.
+- Sign-up and sign-in only save a demo profile in this browser. There is no real auth yet.
+
+## Chat backend
+
+`netlify/functions/agent-chat.mjs` is the only place that calls an AI model. The browser posts `{ agent, kind, messages }` to the function. From `kenagent.xyz` (GitHub Pages) the page calls `https://ken-agent-landing.netlify.app/.netlify/functions/agent-chat`; when the site runs on a Netlify host, it calls `/.netlify/functions/agent-chat`.
+
+- If `MODEL_API_KEY` is set in the Netlify environment, the function calls the Meta Model API at `https://api.meta.ai/v1/chat/completions` with model `muse-wonder-1.0`. System prompts, token limits and reasoning effort live on the server; the browser never sends a system prompt.
+- Without `MODEL_API_KEY`, the function falls back to an OpenAI-compatible host (`OLLAMA_CHAT_URL`, default `https://n8n.dochelper.org/v1/chat/completions`, model `OLLAMA_MODEL`, default `llama3.1:latest`). Use the fallback for prototype testing only.
+- The function allows CORS for POST and OPTIONS, checks the agent list and input size, keeps a small in-memory rate limit (12 requests per minute per client), and maps failures to 502, 504 or 429. Upstream error details are only logged on the server.
+- The old n8n webhooks and the `ask-luna` function were removed. They are no longer used.
+
+### Environment variables (Netlify site settings)
+
+| Name | Needed | Use |
+| --- | --- | --- |
+| `MODEL_API_KEY` | Yes, for live Meta replies | Meta Model API key (starts with `LLM_`). Store it in the Netlify site environment variables. Never put it in this repo, the browser or chat. |
+| `MODEL_ID` | No | Default `muse-wonder-1.0`. |
+| `META_MODEL_API_URL` | No | Default `https://api.meta.ai/v1/chat/completions`. |
+| `OLLAMA_CHAT_URL` | No | Fallback host for prototype testing. |
+| `OLLAMA_MODEL` | No | Fallback model for prototype testing. |
+
+## Tests
+
+```sh
+node --test hireai/tests/agent-chat.test.mjs
+```
+
+The test uses a stub `fetch`; it needs no key and no network.
 
 ## Forms
 
-- The "Hire" request form on this page and the email updates form on the home page use Netlify Forms when the site runs on Netlify. Netlify stores each submission and shows it under Forms in the site dashboard.
-- GitHub Pages cannot store form posts. On that host the pages ask the visitor to send the request by email to `kenvirtualagent@gmail.com`.
+The email updates form on the home page still uses Netlify Forms when the site runs on Netlify, with an email fallback on GitHub Pages. The HireAI task flow replaces the old hire-request form.
 
-## Luna chat
+## Next phases
 
-- The browser tries `/.netlify/functions/ask-luna` first. That function forwards to the `LUNA_WEBHOOK_URL` webhook. Set `LUNA_WEBHOOK_URL` in Netlify to the active n8n webhook URL.
-- If the function is not available (GitHub Pages), the browser tries the `agent/luna` n8n webhook directly. That only works when the n8n workflow is active and allows requests from the site's origin.
-- Other agents post directly to the `agent-chat` webhook.
-- The `#demo` hash on this page opens the Luna demo chat without a hire request.
-
-## Hosting
-
-The domain currently serves from GitHub Pages, which cannot run Netlify Functions or store form posts. To get automatic sign-ups and the chat relay, deploy this repository to Netlify and point `kenagent.xyz` at the Netlify site.
+- Auth and database (real accounts, saved history across devices).
+- Stripe checkout for plans and credit packs, plus a server-side credit ledger.
+- Background jobs and status polling for long tasks.
+- File upload and download for tasks and results.
+- Web search grounding for the Research Agent.
+- Email notifications, terms, privacy and refund pages.

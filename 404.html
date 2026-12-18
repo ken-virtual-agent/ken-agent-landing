@@ -36,5 +36,14 @@
     </div>
   </section>
 </main>
+<script>
+(function () {
+  var match = window.location.pathname.match(/^\/hireai\/app\/task\/([^/]+)\/?$/);
+  if (!match) return;
+  var id = match[1];
+  try { id = decodeURIComponent(id); } catch (error) { /* keep the raw value */ }
+  window.location.replace('/hireai/app/task/?id=' + encodeURIComponent(id));
+})();
+</script>
 </body>
 </html>

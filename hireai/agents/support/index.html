@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Support Agent — HireAI</title>
+    <meta name="description" content="Hire the HireAI Support Agent for customer replies, FAQ answers and ticket drafts. 1 credit per task. Try the prototype with 40 demo credits.">
+    <meta name="theme-color" content="#f3f0e8">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="HireAI by Ken Agent">
+    <meta property="og:title" content="Support Agent — HireAI">
+    <meta property="og:description" content="Replies, FAQ answers and ticket drafts in your brand voice. 1 credit per task.">
+    <meta property="og:url" content="https://kenagent.xyz/hireai/agents/support/">
+    <meta property="og:image" content="https://kenagent.xyz/hireai/og-image.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23121316'/%3E%3Ctext x='32' y='45' font-family='Arial,sans-serif' font-size='38' font-weight='700' fill='%23ffffff' text-anchor='middle'%3EH%3C/text%3E%3C/svg%3E">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/hireai/styles.css">
+</head>
+<body data-agent="support">
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header" id="siteHeader">
+        <div class="wrap nav-wrap">
+            <a class="brand" href="/hireai/" aria-label="HireAI home">
+                <span class="brand-mark" aria-hidden="true">H</span><span>HireAI</span><span class="brand-sub">Prototype</span>
+            </a>
+            <button class="nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="navMenu" aria-label="Open menu">
+                <span></span><span></span>
+            </button>
+            <nav class="nav" id="navMenu" aria-label="Main">
+                <a href="/hireai/#agents">Agents</a>
+                <a href="/hireai/pricing/">Pricing</a>
+                <a href="/hireai/app/">Dashboard</a>
+                <span class="wallet-chip" data-wallet>40 credits</span>
+                <a href="/hireai/login/" data-auth-link>Sign in</a>
+                <a class="btn btn-dark btn-sm nav-cta" href="#start">Start a task</a>
+            </nav>
+        </div>
+    </header>
+
+    <main id="main">
+        <section class="agent-hero">
+            <div class="wrap">
+                <p class="crumbs"><a href="/hireai/#agents">← All agents</a></p>
+                <div class="agent-hero-grid">
+                    <div class="agent-avatar agent-avatar-lg" data-agent-avatar aria-hidden="true">🎧</div>
+                    <div>
+                        <p class="kicker">HireAI agent</p>
+                        <h1 data-agent-name>Support Agent</h1>
+                        <p class="agent-tagline" data-agent-tagline></p>
+                        <div class="agent-meta-line" data-agent-cost-line></div>
+                        <div class="agent-skills" data-agent-skills style="margin-top:.9rem"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="section section-tight">
+            <div class="wrap agent-layout">
+                <div class="agent-main" id="agentMain"></div>
+
+                <aside class="task-panel" id="start" aria-labelledby="taskPanelTitle">
+                    <p class="panel-kicker">Start a task</p>
+                    <h2 id="taskPanelTitle">Give the <span data-agent-short>Support</span> Agent a task</h2>
+                    <form id="taskForm" novalidate>
+                        <div class="form-group">
+                            <label for="taskInput">Your task</label>
+                            <textarea id="taskInput" rows="7" maxlength="2000" required></textarea>
+                            <div class="field-row"><span class="field-hint" id="taskHint"></span><span class="char-count" id="charCount">0 / 2000</span></div>
+                        </div>
+                        <p class="form-note" id="taskNote" role="status" aria-live="polite"></p>
+                        <button class="btn btn-primary btn-block" id="startTaskBtn" type="submit">Start task</button>
+                    </form>
+                    <p class="panel-foot">Demo wallet: <strong data-wallet>40 credits</strong>. Credits are charged when you start a task and go back if it fails. <a href="/hireai/pricing/">See pricing →</a></p>
+                </aside>
+            </div>
+        </section>
+
+        <section class="section section-alt">
+            <div class="wrap">
+                <header class="section-head">
+                    <p class="kicker">More agents</p>
+                    <h2>Pick the agent for the job.</h2>
+                </header>
+                <div class="other-agents" id="otherAgents"></div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <div class="wrap">
+            <div class="footer-top">
+                <div>
+                    <a class="brand brand-light" href="/" aria-label="Ken Agent home">
+                        <span class="brand-mark" aria-hidden="true">K</span><span>Ken Agent</span>
+                    </a>
+                    <p class="footer-tag">HireAI is a Ken Agent product: a marketplace where small teams hire AI agents for one kind of work. This site is an MVP prototype.</p>
+                </div>
+                <nav class="footer-links" aria-label="Footer">
+                    <a href="/hireai/#agents">Agents</a>
+                    <a href="/hireai/pricing/">Pricing</a>
+                    <a href="/hireai/app/">Dashboard</a>
+                    <a href="/hireai/login/">Sign in</a>
+                    <a href="/hireai/signup/">Create account</a>
+                    <a href="/">Ken Agent ↗</a>
+                </nav>
+            </div>
+            <p class="footer-bottom">© 2026 HireAI by Ken Agent · Prototype: no live payments · Results are AI-generated drafts. Check facts before use.</p>
+        </div>
+    </footer>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="/hireai/site.js"></script>
+    <script src="/hireai/agent-page.js"></script>
+</body>
+</html>

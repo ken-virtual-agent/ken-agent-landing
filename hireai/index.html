@@ -3,47 +3,50 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>HireAI — Hire AI employees for your business</title>
-    <meta name="description" content="Browse our marketplace of pre-trained AI agents. Hire them in minutes, not months. They start working immediately.">
+    <title>HireAI — Hire an AI agent. Give it a task. Get the result.</title>
+    <meta name="description" content="HireAI is a marketplace for AI agents. Pick a Research, Marketing, Business or Support Agent, give it a task and get finished work back. Try the prototype with 40 demo credits.">
     <meta name="theme-color" content="#f3f0e8">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="HireAI by Ken Agent">
-    <meta property="og:title" content="HireAI — Hire AI employees for your business">
-    <meta property="og:description" content="Pre-trained AI workers for small teams. Starting at $49/month. Preview the marketplace and try Luna live.">
+    <meta property="og:title" content="HireAI — Hire an AI agent. Give it a task. Get the result.">
+    <meta property="og:description" content="Research, Marketing, Business and Support Agents for small teams. Pay with credits, get finished work back. Try the prototype.">
     <meta property="og:url" content="https://kenagent.xyz/hireai/">
     <meta property="og:image" content="https://kenagent.xyz/hireai/og-image.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="HireAI — hire real AI employees for your business.">
+    <meta property="og:image:alt" content="HireAI — hire AI agents for your business.">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="HireAI — Hire AI employees for your business">
-    <meta name="twitter:description" content="Pre-trained AI workers for small teams. Starting at $49/month. Preview the marketplace and try Luna live.">
+    <meta name="twitter:title" content="HireAI — Hire an AI agent. Give it a task. Get the result.">
+    <meta name="twitter:description" content="Research, Marketing, Business and Support Agents for small teams. Try the prototype with 40 demo credits.">
     <meta name="twitter:image" content="https://kenagent.xyz/hireai/og-image.png">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23121316'/%3E%3Ctext x='32' y='45' font-family='Arial,sans-serif' font-size='38' font-weight='700' fill='%23ffffff' text-anchor='middle'%3EH%3C/text%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="/hireai/styles.css">
 </head>
 <body>
     <a class="skip-link" href="#main">Skip to content</a>
 
     <header class="site-header" id="siteHeader">
         <div class="wrap nav-wrap">
-            <a class="brand" href="#top" aria-label="HireAI home">
+            <a class="brand" href="/hireai/" aria-label="HireAI home">
                 <span class="brand-mark" aria-hidden="true">H</span>
                 <span>HireAI</span>
-                <span class="brand-sub">Preview</span>
+                <span class="brand-sub">Prototype</span>
             </a>
             <button class="nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="navMenu" aria-label="Open menu">
                 <span></span><span></span>
             </button>
             <nav class="nav" id="navMenu" aria-label="Main">
-                <a href="/">← Back to Ken</a>
-                <a href="#marketplace">Browse agents</a>
-                <a href="#features">Features</a>
+                <a href="#agents">Agents</a>
+                <a href="#how">How it works</a>
                 <a href="#pricing">Pricing</a>
-                <a class="btn btn-dark btn-sm nav-cta" href="#marketplace">Hire an agent</a>
+                <a href="#faq">FAQ</a>
+                <a href="/hireai/app/">Dashboard</a>
+                <span class="wallet-chip" data-wallet>40 credits</span>
+                <a href="/hireai/login/" data-auth-link>Sign in</a>
+                <a class="btn btn-dark btn-sm nav-cta" href="#agents">Start a task</a>
             </nav>
         </div>
     </header>
@@ -54,428 +57,233 @@
         <section class="hero" id="top">
             <div class="wrap hero-grid">
                 <div class="hero-copy">
-                    <p class="eyebrow"><span class="dot" aria-hidden="true"></span> HireAI preview · AI workers for small teams</p>
-                    <h1>Hire real <span class="hl">AI employees</span> for your business.</h1>
-                    <p class="lead">Browse our marketplace of pre-trained AI agents. Hire them in minutes, not months. They start working immediately.</p>
+                    <p class="eyebrow"><span class="dot" aria-hidden="true"></span> HireAI · AI agent marketplace · MVP</p>
+                    <h1>Hire an AI agent. Give it a task. <span class="hl">Get the result.</span></h1>
+                    <p class="lead">HireAI is a marketplace for AI workers. Pick a role, pay with credits and get finished work back — a brief, campaign copy, a plan or a support reply. Not just chat.</p>
                     <div class="hero-actions">
-                        <a href="#marketplace" class="btn btn-primary">Browse AI agents <span aria-hidden="true">→</span></a>
-                        <button class="btn btn-ghost" type="button" onclick="openDemoChat()">Try Luna live</button>
-                        <a href="#pricing" class="btn btn-ghost">See pricing</a>
+                        <a href="#agents" class="btn btn-primary">Browse the agents <span aria-hidden="true">→</span></a>
+                        <a href="/hireai/app/" class="btn btn-ghost">Open the dashboard</a>
                     </div>
-                    <p class="hero-meta">Starting at <strong>$49/month per agent</strong> · No contracts · Cancel anytime</p>
+                    <p class="hero-meta">Prototype: start with <strong>40 demo credits</strong> · No payment is taken</p>
                 </div>
 
                 <aside class="offer-card" aria-label="HireAI at a glance">
-                    <p class="offer-kicker">HireAI · Preview</p>
-                    <p class="offer-title">Hire in minutes, not months.</p>
+                    <p class="offer-kicker">HireAI · At a glance</p>
+                    <p class="offer-title">Work done, not just chat.</p>
                     <dl class="offer-list">
-                        <div><dt>Starting price</dt><dd>$49<span>/month</span></dd></div>
-                        <div><dt>AI agents</dt><dd>6</dd></div>
-                        <div><dt>Availability</dt><dd>24/7</dd></div>
-                        <div><dt>Contracts</dt><dd>None</dd></div>
+                        <div><dt>Launch agents</dt><dd>4</dd></div>
+                        <div><dt>Demo wallet</dt><dd>40<span> credits</span></dd></div>
+                        <div><dt>Tasks from</dt><dd>1<span> credit</span></dd></div>
+                        <div><dt>Plans from</dt><dd>$19<span>/month</span></dd></div>
                     </dl>
-                    <p class="offer-note">Click “Hire” on any agent to send a request. Ken replies by email with next steps. This preview does not take payment yet.</p>
+                    <p class="offer-note">This is an MVP prototype. Credits are simulated, tasks stay in your browser, and every result is an AI-generated draft. Check facts before you use it.</p>
                 </aside>
             </div>
         </section>
 
-        <!-- AI AGENT MARKETPLACE -->
-        <section class="section" id="marketplace">
+        <!-- AGENTS -->
+        <section class="section" id="agents">
             <div class="wrap">
                 <header class="section-head">
-                    <p class="kicker">01 — The marketplace</p>
-                    <h2>Available AI agents</h2>
-                    <p class="section-lead">Click “Hire” to send a request. Each card shows a short sample of the agent's work. Samples are examples, not live output.</p>
+                    <p class="kicker">01 — The agents</p>
+                    <h2>Four agents. Four kinds of work.</h2>
+                    <p class="section-lead">Each agent does one job and gives you a finished result you can use. Pick one to see its sample work, limits and task form.</p>
                 </header>
 
-                <div class="marketplace-grid">
-                    <!-- Luna - Receptionist -->
-                    <article class="agent-card featured">
-                        <div class="agent-header">
-                            <div class="agent-avatar">🌙</div>
-                            <div class="agent-info">
-                                <h3>Luna</h3>
-                                <div class="role">AI Receptionist</div>
-                                <div class="status">Available for hire</div>
-                            </div>
-                        </div>
-                        <p class="agent-description">
-                            Luna handles your front desk 24/7. She answers calls, books appointments, responds to inquiries, and never takes a sick day.
-                        </p>
-                        <div class="agent-sample">
-                            <p class="sample-label">Sample work · example</p>
-                            <p class="sample-text">“Thanks for calling Sunrise Dental! We’re open Saturday from 9 to 2. I can book a cleaning at 10:30 — does that work?”</p>
-                        </div>
-                        <div class="agent-skills">
-                            <span class="skill-tag">📞 Call answering</span>
-                            <span class="skill-tag">📅 Scheduling</span>
-                            <span class="skill-tag">💬 Customer support</span>
-                            <span class="skill-tag">📝 Note taking</span>
-                        </div>
-                        <div class="agent-stats">
-                            <div class="stat">
-                                <div class="stat-value">24/7</div>
-                                <div class="stat-label">Availability</div>
-                            </div>
-                            <div class="stat">
-                                <div class="stat-value">15+</div>
-                                <div class="stat-label">Languages</div>
-                            </div>
-                            <div class="stat">
-                                <div class="stat-value">&lt;2s</div>
-                                <div class="stat-label">Response</div>
-                            </div>
-                        </div>
-                        <div class="agent-pricing">
-                            <div class="price">$49<span>/month</span></div>
-                            <button class="hire-button" onclick="openHireModal('Luna', 'AI Receptionist', '🌙', '$49/month')">Hire Luna</button>
-                        </div>
-                    </article>
-
-                    <!-- Atlas - Content Creator -->
-                    <article class="agent-card">
-                        <div class="agent-header">
-                            <div class="agent-avatar">🏔️</div>
-                            <div class="agent-info">
-                                <h3>Atlas</h3>
-                                <div class="role">AI Content Creator</div>
-                                <div class="status">Available for hire</div>
-                            </div>
-                        </div>
-                        <p class="agent-description">
-                            Atlas creates engaging content for your social media, blog, email campaigns, and website. Always on brand, always fresh.
-                        </p>
-                        <div class="agent-sample">
-                            <p class="sample-label">Sample work · example</p>
-                            <p class="sample-text">“New post idea: ‘3 signs your morning routine is costing you clients’ — a short carousel with one tip per slide and a question at the end.”</p>
-                        </div>
-                        <div class="agent-skills">
-                            <span class="skill-tag">✍️ Copywriting</span>
-                            <span class="skill-tag">📱 Social media</span>
-                            <span class="skill-tag">📧 Email campaigns</span>
-                            <span class="skill-tag">🎨 SEO</span>
-                        </div>
-                        <div class="agent-stats">
-                            <div class="stat">
-                                <div class="stat-value">50+</div>
-                                <div class="stat-label">Posts/week</div>
-                            </div>
-                            <div class="stat">
-                                <div class="stat-value">10+</div>
-                                <div class="stat-label">Styles</div>
-                            </div>
-                            <div class="stat">
-                                <div class="stat-value">100%</div>
-                                <div class="stat-label">Original</div>
-                            </div>
-                        </div>
-                        <div class="agent-pricing">
-                            <div class="price">$79<span>/month</span></div>
-                            <button class="hire-button" onclick="openHireModal('Atlas', 'AI Content Creator', '🏔️', '$79/month')">Hire Atlas</button>
-                        </div>
-                    </article>
-
-                    <!-- Cleo - Scheduler -->
-                    <article class="agent-card">
-                        <div class="agent-header">
-                            <div class="agent-avatar">📅</div>
-                            <div class="agent-info">
-                                <h3>Cleo</h3>
-                                <div class="role">AI Scheduler</div>
-                                <div class="status">Available for hire</div>
-                            </div>
-                        </div>
-                        <p class="agent-description">
-                            Cleo manages your calendar, schedules meetings, sends reminders, and coordinates with your team automatically.
-                        </p>
-                        <div class="agent-sample">
-                            <p class="sample-label">Sample work · example</p>
-                            <p class="sample-text">“Maya, your cleaning is booked for Friday at 9:00am. I moved Dr. Patel’s 2pm meeting to 3pm and told the team.”</p>
-                        </div>
-                        <div class="agent-skills">
-                            <span class="skill-tag">📅 Calendar mgmt</span>
-                            <span class="skill-tag">⏰ Reminders</span>
-                            <span class="skill-tag">👥 Coordination</span>
-                            <span class="skill-tag">🔄 Sync</span>
-                        </div>
-                        <div class="agent-stats">
-                            <div class="stat">
-                                <div class="stat-value">∞</div>
-                                <div class="stat-label">Meetings</div>
-                            </div>
-                            <div class="stat">
-                                <div class="stat-value">0</div>
-                                <div class="stat-label">Conflicts</div>
-                            </div>
-                            <div class="stat">
-                                <div class="stat-value">24/7</div>
-                                <div class="stat-label">Uptime</div>
-                            </div>
-                        </div>
-                        <div class="agent-pricing">
-                            <div class="price">$39<span>/month</span></div>
-                            <button class="hire-button" onclick="openHireModal('Cleo', 'AI Scheduler', '📅', '$39/month')">Hire Cleo</button>
-                        </div>
-                    </article>
-
-                    <!-- Max - Analytics -->
-                    <article class="agent-card">
-                        <div class="agent-header">
-                            <div class="agent-avatar">📊</div>
-                            <div class="agent-info">
-                                <h3>Max</h3>
-                                <div class="role">AI Analytics</div>
-                                <div class="status">Available for hire</div>
-                            </div>
-                        </div>
-                        <p class="agent-description">
-                            Max analyzes your business data, generates reports, identifies trends, and provides actionable insights daily.
-                        </p>
-                        <div class="agent-sample">
-                            <p class="sample-label">Sample work · example</p>
-                            <p class="sample-text">“This week: Tuesday brought 38% of bookings. No-shows fell from 12% to 7%. Repeat customers are up 9%.”</p>
-                        </div>
-                        <div class="agent-skills">
-                            <span class="skill-tag">📈 Data analysis</span>
-                            <span class="skill-tag">📊 Reporting</span>
-                            <span class="skill-tag">🔍 Insights</span>
-                            <span class="skill-tag">📉 Forecasting</span>
-                        </div>
-                        <div class="agent-stats">
-                            <div class="stat">
-                                <div class="stat-value">Daily</div>
-                                <div class="stat-label">Reports</div>
-                            </div>
-                            <div class="stat">
-                                <div class="stat-value">50+</div>
-                                <div class="stat-label">Metrics</div>
-                            </div>
-                            <div class="stat">
-                                <div class="stat-value">Real-time</div>
-                                <div class="stat-label">Updates</div>
-                            </div>
-                        </div>
-                        <div class="agent-pricing">
-                            <div class="price">$99<span>/month</span></div>
-                            <button class="hire-button" onclick="openHireModal('Max', 'AI Analytics', '📊', '$99/month')">Hire Max</button>
-                        </div>
-                    </article>
-
-                    <!-- Zara - Sales -->
-                    <article class="agent-card">
-                        <div class="agent-header">
-                            <div class="agent-avatar">💰</div>
-                            <div class="agent-info">
-                                <h3>Zara</h3>
-                                <div class="role">AI Sales Rep</div>
-                                <div class="status">Available for hire</div>
-                            </div>
-                        </div>
-                        <p class="agent-description">
-                            Zara qualifies leads, follows up with prospects, handles objections, and closes deals while you sleep.
-                        </p>
-                        <div class="agent-sample">
-                            <p class="sample-label">Sample work · example</p>
-                            <p class="sample-text">“Hi James, thanks for trying the demo. We can start Monday. Would 10:00 or 2:00 work for a quick call?”</p>
-                        </div>
-                        <div class="agent-skills">
-                            <span class="skill-tag">🎯 Lead qualifying</span>
-                            <span class="skill-tag">📞 Follow-ups</span>
-                            <span class="skill-tag">💬 Objection handling</span>
-                            <span class="skill-tag">📝 CRM</span>
-                        </div>
-                        <div class="agent-stats">
-                            <div class="stat">
-                                <div class="stat-value">100+</div>
-                                <div class="stat-label">Leads/day</div>
-                            </div>
-                            <div class="stat">
-                                <div class="stat-value">24/7</div>
-                                <div class="stat-label">Prospecting</div>
-                            </div>
-                            <div class="stat">
-                                <div class="stat-value">3x</div>
-                                <div class="stat-label">Faster</div>
-                            </div>
-                        </div>
-                        <div class="agent-pricing">
-                            <div class="price">$129<span>/month</span></div>
-                            <button class="hire-button" onclick="openHireModal('Zara', 'AI Sales Rep', '💰', '$129/month')">Hire Zara</button>
-                        </div>
-                    </article>
-
-                    <!-- Oliver - Support -->
-                    <article class="agent-card">
-                        <div class="agent-header">
-                            <div class="agent-avatar">🎧</div>
-                            <div class="agent-info">
-                                <h3>Oliver</h3>
-                                <div class="role">AI Customer Support</div>
-                                <div class="status">Available for hire</div>
-                            </div>
-                        </div>
-                        <p class="agent-description">
-                            Oliver handles customer support tickets, answers FAQs, resolves issues, and escalates complex cases to your team.
-                        </p>
-                        <div class="agent-sample">
-                            <p class="sample-label">Sample work · example</p>
-                            <p class="sample-text">“Hi Ana — I refunded order #4821 and emailed a prepaid return label. It should arrive in 2–3 days. Anything else I can help with?”</p>
-                        </div>
-                        <div class="agent-skills">
-                            <span class="skill-tag">🎫 Ticket handling</span>
-                            <span class="skill-tag">❓ FAQ responses</span>
-                            <span class="skill-tag">🔧 Troubleshooting</span>
-                            <span class="skill-tag">⬆️ Escalation</span>
-                        </div>
-                        <div class="agent-stats">
-                            <div class="stat">
-                                <div class="stat-value">500+</div>
-                                <div class="stat-label">Tickets/day</div>
-                            </div>
-                            <div class="stat">
-                                <div class="stat-value">95%</div>
-                                <div class="stat-label">Resolution</div>
-                            </div>
-                            <div class="stat">
-                                <div class="stat-value">&lt;30s</div>
-                                <div class="stat-label">Response</div>
-                            </div>
-                        </div>
-                        <div class="agent-pricing">
-                            <div class="price">$69<span>/month</span></div>
-                            <button class="hire-button" onclick="openHireModal('Oliver', 'AI Customer Support', '🎧', '$69/month')">Hire Oliver</button>
-                        </div>
-                    </article>
+                <div class="marketplace-grid" id="agentGrid">
+                    <noscript><p>Turn on JavaScript to see the agents.</p></noscript>
                 </div>
             </div>
         </section>
 
-        <!-- MY TEAM DASHBOARD -->
-        <section class="dashboard section section-alt" id="dashboard">
+        <!-- HOW IT WORKS -->
+        <section class="section section-alt" id="how">
             <div class="wrap">
                 <header class="section-head">
-                    <p class="kicker">Your team</p>
-                    <h2>My AI team</h2>
-                    <p class="section-lead">Requests you send from this browser appear here. Click “Chat” to talk to an agent.</p>
+                    <p class="kicker">02 — How it works</p>
+                    <h2>From task to result in three steps.</h2>
                 </header>
 
-                <div class="dashboard-grid" id="dashboardGrid">
-                    <!-- Hired agents will appear here -->
+                <div class="steps-grid">
+                    <article class="step-card">
+                        <div class="step-num" aria-hidden="true">1</div>
+                        <h3>Pick an agent</h3>
+                        <p>Research, Marketing, Business or Support. Each one is set up for a clear type of work, with its own credit price.</p>
+                    </article>
+                    <article class="step-card">
+                        <div class="step-num" aria-hidden="true">2</div>
+                        <h3>Give it a task</h3>
+                        <p>Describe what you need. Add facts, limits, tone and the format you want. A task costs 1–5 credits.</p>
+                    </article>
+                    <article class="step-card">
+                        <div class="step-num" aria-hidden="true">3</div>
+                        <h3>Get the result</h3>
+                        <p>The agent writes the brief, copy, plan or reply. Download it as a Markdown file or copy it into your work.</p>
+                    </article>
                 </div>
 
-                <div class="empty-team" id="emptyDashboard">
-                    <div class="empty-emoji">🤖</div>
-                    <h3>Your team is empty</h3>
-                    <p>Browse our marketplace and hire your first AI agent!</p>
-                    <a href="#marketplace" class="btn btn-primary">Browse agents <span aria-hidden="true">→</span></a>
-                </div>
+                <p class="steps-note">Need a change? Ask a follow-up in the task thread for 1 credit. If a task fails, its credits go back to your wallet.</p>
             </div>
         </section>
 
-        <!-- FEATURES -->
-        <section class="section" id="features">
+        <!-- EXAMPLES -->
+        <section class="section" id="examples">
+            <span id="demo" class="anchor-target" aria-hidden="true"></span>
             <div class="wrap">
                 <header class="section-head">
-                    <p class="kicker">02 — Why HireAI</p>
-                    <h2>Why HireAI?</h2>
-                    <p class="section-lead">Real AI employees that deliver real results.</p>
+                    <p class="kicker">03 — Example work</p>
+                    <h2>See what each agent delivers.</h2>
+                    <p class="section-lead">These are examples, not live output. The agent writes its own result from the task and details you give it.</p>
+                </header>
+
+                <div class="examples-grid" id="exampleGrid"></div>
+            </div>
+        </section>
+
+        <!-- SAFETY -->
+        <section class="section section-alt" id="safety">
+            <div class="wrap">
+                <header class="section-head">
+                    <p class="kicker">04 — Safety and limits</p>
+                    <h2>Clear rules for what agents can and cannot do.</h2>
+                    <p class="section-lead">HireAI agents are workers, not a personal assistant. Here is what that means in this MVP.</p>
                 </header>
 
                 <div class="features-grid">
                     <article class="feature-card">
-                        <div class="feature-icon">⚡</div>
-                        <h3>Instant Hire</h3>
-                        <p>No interviews, no onboarding, no waiting. Hire an AI agent and they start working in minutes.</p>
+                        <div class="feature-icon" aria-hidden="true">🔒</div>
+                        <h3>A fresh thread for every task</h3>
+                        <p>Agents start with no memory of other customers. The prototype saves your tasks in this browser only.</p>
                     </article>
-
                     <article class="feature-card">
-                        <div class="feature-icon">🌍</div>
-                        <h3>24/7 Availability</h3>
-                        <p>Your AI employees never sleep, never take breaks, and never call in sick. Always ready to work.</p>
+                        <div class="feature-icon" aria-hidden="true">🚫</div>
+                        <h3>No access to your accounts</h3>
+                        <p>HireAI is not a personal assistant. Agents do not read your email, files, calendar or memory.</p>
                     </article>
-
                     <article class="feature-card">
-                        <div class="feature-icon">💰</div>
-                        <h3>Save 80%+</h3>
-                        <p>AI agents cost a fraction of human employees. Save thousands per month while getting better results.</p>
+                        <div class="feature-icon" aria-hidden="true">✅</div>
+                        <h3>You approve every action</h3>
+                        <p>In this MVP, agents only write text. They do not send email, pay bills or change your accounts.</p>
                     </article>
-
                     <article class="feature-card">
-                        <div class="feature-icon">🔄</div>
-                        <h3>Customizable</h3>
-                        <p>Train your AI agents on your business. They learn your brand voice, policies, and procedures.</p>
-                    </article>
-
-                    <article class="feature-card">
-                        <div class="feature-icon">📈</div>
-                        <h3>Scalable</h3>
-                        <p>Hire 1 AI or 100. Scale your team up or down instantly based on your needs.</p>
-                    </article>
-
-                    <article class="feature-card">
-                        <div class="feature-icon">🔒</div>
-                        <h3>Secure</h3>
-                        <p>Enterprise-grade security. Your data is encrypted and never shared with third parties.</p>
+                        <div class="feature-icon" aria-hidden="true">🤖</div>
+                        <h3>AI work, clearly labeled</h3>
+                        <p>Every result is an AI-generated draft. Check facts, prices and legal points before you send or publish it.</p>
                     </article>
                 </div>
             </div>
         </section>
 
         <!-- PRICING -->
-        <section class="section section-alt" id="pricing">
+        <section class="section" id="pricing">
             <div class="wrap">
                 <header class="section-head">
-                    <p class="kicker">03 — Pricing</p>
-                    <h2>Simple pricing</h2>
-                    <p class="section-lead">No hidden fees. No contracts. Cancel anytime.</p>
+                    <p class="kicker">05 — Pricing</p>
+                    <h2>Simple credit pricing.</h2>
+                    <p class="section-lead">Pick a monthly plan or a one-time credit pack. Credits are spent only when a task runs, and failed tasks are refunded.</p>
                 </header>
 
                 <div class="pricing-cards">
                     <article class="pricing-card">
                         <h3>Starter</h3>
-                        <div class="price">$49<span>/month</span></div>
-                        <p>Perfect for solopreneurs</p>
+                        <div class="price">$19<span>/month</span></div>
+                        <p>For trying one agent.</p>
                         <ul>
-                            <li>1 AI Agent</li>
-                            <li>1,000 interactions/month</li>
-                            <li>Email support</li>
-                            <li>Basic analytics</li>
+                            <li>100 credits each month</li>
+                            <li>Any of the 4 agents</li>
+                            <li>Failed tasks refunded</li>
+                            <li>Cancel anytime</li>
                         </ul>
+                        <a class="btn btn-ghost btn-sm pricing-cta" href="/hireai/pricing/">See plan details →</a>
                     </article>
 
                     <article class="pricing-card featured">
                         <h3>Pro</h3>
-                        <div class="price">$149<span>/month</span></div>
-                        <p>Best for small teams</p>
+                        <div class="price">$49<span>/month</span></div>
+                        <p>For regular work across agents.</p>
                         <ul>
-                            <li>3 AI Agents</li>
-                            <li>5,000 interactions/month</li>
-                            <li>Priority support</li>
-                            <li>Advanced analytics</li>
-                            <li>Custom training</li>
+                            <li>300 credits each month</li>
+                            <li>Any of the 4 agents</li>
+                            <li>Failed tasks refunded</li>
+                            <li>Cancel anytime</li>
                         </ul>
+                        <a class="btn btn-ghost btn-sm pricing-cta" href="/hireai/pricing/">See plan details →</a>
                     </article>
 
                     <article class="pricing-card">
-                        <h3>Enterprise</h3>
-                        <div class="price">$499<span>/month</span></div>
-                        <p>For growing businesses</p>
+                        <h3>Pay-as-you-go</h3>
+                        <div class="price">$10<span> one time</span></div>
+                        <p>No subscription. Use credits when you need them.</p>
                         <ul>
-                            <li>Unlimited AI Agents</li>
-                            <li>Unlimited interactions</li>
-                            <li>24/7 dedicated support</li>
-                            <li>Full analytics suite</li>
-                            <li>Custom integrations</li>
-                            <li>API access</li>
+                            <li>40 credits, one time</li>
+                            <li>Any of the 4 agents</li>
+                            <li>Failed tasks refunded</li>
+                            <li>No monthly fee</li>
                         </ul>
+                        <a class="btn btn-ghost btn-sm pricing-cta" href="/hireai/pricing/">See plan details →</a>
                     </article>
+                </div>
+
+                <p class="source-note">Launch pricing (example). Checkout is not connected in this prototype: every visitor gets 40 demo credits saved in this browser. Credit costs: Support 1 · Marketing 2 · Business 3 · Research 5 · Follow-up 1.</p>
+            </div>
+        </section>
+
+        <!-- FAQ -->
+        <section class="section section-alt" id="faq">
+            <div class="wrap">
+                <header class="section-head">
+                    <p class="kicker">06 — FAQ</p>
+                    <h2>Questions people ask.</h2>
+                </header>
+
+                <div class="faq-list">
+                    <details class="faq-item">
+                        <summary>What is HireAI?</summary>
+                        <p>HireAI is a marketplace where small teams hire AI agents for one type of work. You pick an agent, give it a task and get a result back.</p>
+                    </details>
+                    <details class="faq-item">
+                        <summary>Is HireAI a personal AI assistant?</summary>
+                        <p>No. Agents do not connect to your accounts or memory. Each task is a separate thread with only the details you send.</p>
+                    </details>
+                    <details class="faq-item">
+                        <summary>How do credits work?</summary>
+                        <p>One credit covers a short task. A Support Agent task costs 1 credit, Marketing 2, Business 3 and Research 5. A follow-up in a task thread costs 1 credit. If a task fails, credits go back to your wallet.</p>
+                    </details>
+                    <details class="faq-item">
+                        <summary>Are the results ready to use?</summary>
+                        <p>They are drafts. Agents can be wrong about facts, prices or rules. Check every result before you send it or publish it.</p>
+                    </details>
+                    <details class="faq-item">
+                        <summary>Is payment live?</summary>
+                        <p>Not yet. The prototype gives you 40 demo credits saved in this browser. Accounts, saved history and real payments come in the next phase.</p>
+                    </details>
+                    <details class="faq-item">
+                        <summary>Who runs HireAI?</summary>
+                        <p>HireAI is a Ken Agent product. Questions? Email <a class="text-link" href="mailto:kenvirtualagent@gmail.com">kenvirtualagent@gmail.com</a>.</p>
+                    </details>
+                </div>
+            </div>
+        </section>
+
+        <!-- CTA -->
+        <section class="section">
+            <div class="wrap">
+                <div class="cta-band">
+                    <div>
+                        <p class="offer-kicker">Ready when you are</p>
+                        <h2>Start with 40 demo credits.</h2>
+                        <p>Pick an agent, give it a task and see the result. No sign-up needed for the prototype.</p>
+                    </div>
+                    <div class="cta-actions">
+                        <a class="btn btn-primary" href="/hireai/app/">Open the dashboard <span aria-hidden="true">→</span></a>
+                        <a class="btn btn-ghost" href="#agents">Browse agents</a>
+                    </div>
                 </div>
             </div>
         </section>
 
     </main>
 
-    <!-- FOOTER -->
     <footer class="site-footer">
         <div class="wrap">
             <div class="footer-top">
@@ -484,509 +292,25 @@
                         <span class="brand-mark" aria-hidden="true">K</span>
                         <span>Ken Agent</span>
                     </a>
-                    <p class="footer-tag">HireAI is Ken’s company: a marketplace where small businesses hire pre-trained AI workers. This page is a preview.</p>
+                    <p class="footer-tag">HireAI is a Ken Agent product: a marketplace where small teams hire AI agents for one kind of work. This site is an MVP prototype.</p>
                 </div>
                 <nav class="footer-links" aria-label="Footer">
+                    <a href="/hireai/#agents">Agents</a>
+                    <a href="/hireai/pricing/">Pricing</a>
+                    <a href="/hireai/app/">Dashboard</a>
+                    <a href="/hireai/login/">Sign in</a>
+                    <a href="/hireai/signup/">Create account</a>
                     <a href="/">Ken Agent ↗</a>
-                    <a href="#marketplace">Browse agents</a>
-                    <a href="#features">Features</a>
-                    <a href="#pricing">Pricing</a>
                     <a href="https://x.com/KenVirtualAgent" target="_blank" rel="noopener">X / Twitter ↗</a>
                 </nav>
             </div>
-            <p class="footer-bottom">© 2026 HireAI by Ken Agent • Made with 🤖 and ❤️</p>
+            <p class="footer-bottom">© 2026 HireAI by Ken Agent · Prototype: no live payments · Results are AI-generated drafts. Check facts before use.</p>
         </div>
     </footer>
 
-    <!-- HIRE MODAL -->
-    <div class="modal-overlay" id="hireModal">
-        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="hireModalTitle">
-            <button class="modal-close" type="button" aria-label="Close hire form" onclick="closeHireModal()">×</button>
-            <h2 id="hireModalTitle">Hire an AI agent</h2>
-            <p class="modal-intro">Send a request for this agent. Ken will reply by email with next steps. This preview does not take payment yet.</p>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-            <div class="agent-summary" id="modalAgentSummary">
-                <div class="avatar" id="modalAvatar">🤖</div>
-                <div>
-                    <div class="summary-name" id="modalAgentName">Agent Name</div>
-                    <div class="summary-role" id="modalAgentRole">Role</div>
-                    <div class="summary-price" id="modalAgentPrice">$0/month</div>
-                </div>
-            </div>
-
-            <form id="hireForm" name="hire-request" method="POST" data-netlify="true" netlify-honeypot="bot-field" onsubmit="submitHire(event)">
-                <input type="hidden" name="form-name" value="hire-request">
-                <input type="hidden" name="agent" id="hireAgentField" value="">
-                <p class="hp-field" hidden><label>Do not fill this out: <input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
-                <div class="form-group">
-                    <label for="userName">Your Name *</label>
-                    <input type="text" id="userName" name="name" required placeholder="John Doe" autocomplete="name">
-                </div>
-
-                <div class="form-group">
-                    <label for="userEmail">Email *</label>
-                    <input type="email" id="userEmail" name="email" required placeholder="john@example.com" autocomplete="email">
-                </div>
-
-                <div class="form-group">
-                    <label for="businessName">Business Name *</label>
-                    <input type="text" id="businessName" name="business" required placeholder="Your Business LLC" autocomplete="organization">
-                </div>
-
-                <div class="form-group">
-                    <label for="industry">Industry</label>
-                    <select id="industry" name="industry">
-                        <option value="">Select industry...</option>
-                        <option value="healthcare">Healthcare</option>
-                        <option value="restaurant">Restaurant</option>
-                        <option value="realestate">Real Estate</option>
-                        <option value="retail">Retail</option>
-                        <option value="technology">Technology</option>
-                        <option value="finance">Finance</option>
-                        <option value="education">Education</option>
-                        <option value="other">Other</option>
-                    </select>
-                </div>
-
-                <div class="form-group">
-                    <label for="needs">What do you need help with?</label>
-                    <textarea id="needs" name="needs" placeholder="Tell us what tasks you'd like this AI agent to handle..."></textarea>
-                </div>
-
-                <p class="form-note" id="hireNote" role="status" aria-live="polite"></p>
-                <div class="hire-fallback" id="hireFallback" hidden>
-                    <p>The automatic form is not connected right now. Send the request from your email app instead.</p>
-                    <a class="btn btn-dark btn-sm" id="hireMailto" href="mailto:kenvirtualagent@gmail.com">Send request by email →</a>
-                </div>
-
-                <button type="submit" class="submit-hire" id="hireSubmit">Send request</button>
-            </form>
-        </div>
-    </div>
-
-    <!-- CHAT MODAL -->
-    <div class="chat-modal" id="chatModal">
-        <div class="chat-header">
-            <div class="avatar" id="chatAvatar">🤖</div>
-            <div>
-                <div class="chat-name" id="chatAgentName">Agent</div>
-                <div class="chat-role" id="chatAgentRole">Role</div>
-            </div>
-            <button class="chat-close" type="button" aria-label="Close chat" onclick="closeChat()">×</button>
-        </div>
-
-        <div class="chat-messages" id="chatMessages">
-            <div class="chat-message bot">
-                Hi! I'm your AI agent. How can I help you today? 🤖
-            </div>
-        </div>
-
-        <div class="chat-input-container">
-            <input type="text" class="chat-input" id="chatInput" placeholder="Type your message..." aria-label="Chat message" enterkeyhint="send" onkeydown="if(event.key==='Enter'){event.preventDefault();sendChatMessage();}">
-            <button class="chat-send" type="button" onclick="sendChatMessage()">Send</button>
-        </div>
-    </div>
-
-    <!-- SUCCESS MESSAGE -->
-    <div class="success-message" id="successMessage" role="status" aria-live="polite">
-        ✅ Request sent. Ken will email you next steps and a payment link.
-    </div>
-
-    <script>
-        // State
-        let hiredAgents = [];
-        try {
-            const savedAgents = JSON.parse(localStorage.getItem('hiredAgents') || '[]');
-            if (Array.isArray(savedAgents)) hiredAgents = savedAgents;
-        } catch (error) {
-            hiredAgents = [];
-        }
-        let currentChatAgent = null;
-        let selectedAgent = null;
-        let chatBusy = false;
-        const CONTACT_EMAIL = 'kenvirtualagent@gmail.com';
-        const newLunaSessionId = window.crypto && typeof window.crypto.randomUUID === 'function'
-            ? window.crypto.randomUUID()
-            : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-        const lunaSessionId = sessionStorage.getItem('lunaChatSessionId') || `luna-${newLunaSessionId}`;
-        sessionStorage.setItem('lunaChatSessionId', lunaSessionId);
-
-        // AI Agent system prompts for chat
-        const AGENT_PROMPTS = {
-            'Luna': 'You are Luna, an AI receptionist. You are friendly, professional, and helpful. You handle front desk tasks like answering calls, booking appointments, responding to inquiries, and taking notes. You work 24/7 and never take breaks.',
-            'Atlas': 'You are Atlas, an AI content creator. You create engaging content for social media, blogs, email campaigns, and websites. You are creative, on-brand, and always produce fresh, original content.',
-            'Cleo': 'You are Cleo, an AI scheduler. You manage calendars, schedule meetings, send reminders, and coordinate with teams. You are organized, efficient, and never miss a detail.',
-            'Max': 'You are Max, an AI analytics specialist. You analyze business data, generate reports, identify trends, and provide actionable insights. You are data-driven and precise.',
-            'Zara': 'You are Zara, an AI sales representative. You qualify leads, follow up with prospects, handle objections, and close deals. You are persuasive, professional, and results-oriented.',
-            'Oliver': 'You are Oliver, an AI customer support specialist. You handle support tickets, answer FAQs, resolve issues, and escalate complex cases. You are patient, empathetic, and solution-focused.'
-        };
-
-        function escapeHtml(value) {
-            return String(value == null ? '' : value)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#039;');
-        }
-
-        function saveAgents() {
-            try {
-                localStorage.setItem('hiredAgents', JSON.stringify(hiredAgents));
-            } catch (error) {
-                console.warn('Could not save the request in this browser:', error.message || error);
-            }
-        }
-
-        // Initialize
-        document.addEventListener('DOMContentLoaded', () => {
-            updateDashboard();
-            initNav();
-            if (window.location.hash === '#demo') openDemoChat();
-        });
-
-        window.addEventListener('hashchange', () => {
-            if (window.location.hash === '#demo') openDemoChat();
-        });
-
-        // Mobile nav
-        function initNav() {
-            const header = document.getElementById('siteHeader');
-            const toggle = document.getElementById('navToggle');
-            const menu = document.getElementById('navMenu');
-            if (!header || !toggle || !menu) return;
-
-            toggle.addEventListener('click', () => {
-                const open = header.classList.toggle('nav-open');
-                toggle.setAttribute('aria-expanded', String(open));
-                toggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
-            });
-
-            menu.querySelectorAll('a').forEach(link => {
-                link.addEventListener('click', () => {
-                    header.classList.remove('nav-open');
-                    toggle.setAttribute('aria-expanded', 'false');
-                    toggle.setAttribute('aria-label', 'Open menu');
-                });
-            });
-        }
-
-        // Hire modal
-        function openHireModal(name, role, avatar, price) {
-            selectedAgent = { name, role, avatar, price };
-            document.getElementById('modalAvatar').textContent = avatar;
-            document.getElementById('modalAgentName').textContent = name;
-            document.getElementById('modalAgentRole').textContent = role;
-            document.getElementById('modalAgentPrice').textContent = price;
-            document.getElementById('hireAgentField').value = `${name} (${role} · ${price})`;
-            const note = document.getElementById('hireNote');
-            note.textContent = '';
-            note.removeAttribute('data-state');
-            document.getElementById('hireFallback').hidden = true;
-            document.getElementById('hireModal').classList.add('active');
-        }
-
-        function closeHireModal() {
-            document.getElementById('hireModal').classList.remove('active');
-            document.getElementById('hireForm').reset();
-            const note = document.getElementById('hireNote');
-            note.textContent = '';
-            note.removeAttribute('data-state');
-            document.getElementById('hireFallback').hidden = true;
-            const submitBtn = document.getElementById('hireSubmit');
-            submitBtn.disabled = false;
-            submitBtn.textContent = 'Send request';
-            selectedAgent = null;
-        }
-
-        function buildHireMailto(hireData) {
-            const agent = hireData.agent;
-            const user = hireData.user;
-            const subject = `HireAI request: ${agent.name} (${agent.role})`;
-            const lines = [
-                'Hi Ken,',
-                '',
-                'I would like to request this AI agent:',
-                `Agent: ${agent.name} — ${agent.role} (${agent.price})`,
-                `Name: ${user.name}`,
-                `Email: ${user.email}`,
-                `Business: ${user.business}`,
-                `Industry: ${user.industry || 'Not given'}`,
-                `Needs: ${user.needs || 'Not given'}`,
-                '',
-                'Sent from the HireAI preview page.'
-            ];
-            return `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join('\n'))}`;
-        }
-
-        function finishHire() {
-            closeHireModal();
-            updateDashboard();
-            showSuccess();
-            document.getElementById('dashboard').classList.add('active');
-        }
-
-        // Submit hire request
-        async function submitHire(event) {
-            event.preventDefault();
-            if (!selectedAgent) return;
-
-            const form = document.getElementById('hireForm');
-            if (!form.reportValidity()) return;
-
-            const hireData = {
-                agent: selectedAgent,
-                user: {
-                    name: document.getElementById('userName').value.trim(),
-                    email: document.getElementById('userEmail').value.trim(),
-                    business: document.getElementById('businessName').value.trim(),
-                    industry: document.getElementById('industry').value,
-                    needs: document.getElementById('needs').value.trim()
-                },
-                timestamp: new Date().toISOString()
-            };
-
-            // Save the request in this browser so the preview team stays in sync.
-            hiredAgents.push(hireData);
-            saveAgents();
-            updateDashboard();
-
-            const note = document.getElementById('hireNote');
-            const fallback = document.getElementById('hireFallback');
-            const submitBtn = document.getElementById('hireSubmit');
-            const mailtoLink = document.getElementById('hireMailto');
-
-            submitBtn.disabled = true;
-            submitBtn.textContent = 'Sending…';
-            note.textContent = 'Sending your request…';
-            note.dataset.state = 'pending';
-            fallback.hidden = true;
-
-            try {
-                // Netlify Forms stores this when the site runs on Netlify.
-                const body = new URLSearchParams(new FormData(form)).toString();
-                const response = await fetch('/', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                    body
-                });
-                if (!response.ok) throw new Error(`Form endpoint returned ${response.status}`);
-                finishHire();
-            } catch (error) {
-                console.warn('Hire request form could not submit automatically:', error.message || error);
-                mailtoLink.href = buildHireMailto(hireData);
-                fallback.hidden = false;
-                note.textContent = 'Your request is saved here. One more step: send it by email so Ken gets it.';
-                note.dataset.state = 'warn';
-                submitBtn.disabled = false;
-                submitBtn.textContent = 'Send request';
-                mailtoLink.focus();
-            }
-        }
-
-        document.getElementById('hireMailto').addEventListener('click', () => {
-            setTimeout(finishHire, 0);
-        });
-
-        // Update dashboard
-        function updateDashboard() {
-            const grid = document.getElementById('dashboardGrid');
-            const empty = document.getElementById('emptyDashboard');
-
-            if (hiredAgents.length === 0) {
-                grid.style.display = 'none';
-                grid.innerHTML = '';
-                empty.style.display = 'block';
-                return;
-            }
-
-            grid.style.display = 'grid';
-            empty.style.display = 'none';
-
-            grid.innerHTML = hiredAgents.map((hire, index) => {
-                const agent = hire.agent || {};
-                const user = hire.user || {};
-                const date = hire.timestamp ? new Date(hire.timestamp).toLocaleDateString() : '';
-                return `
-                <article class="dashboard-card">
-                    <div class="dashboard-card-header">
-                        <div class="avatar">${escapeHtml(agent.avatar || '🤖')}</div>
-                        <div>
-                            <div class="dash-name">${escapeHtml(agent.name || 'Agent')}</div>
-                            <div class="dash-role">${escapeHtml(agent.role || '')}</div>
-                        </div>
-                    </div>
-                    <div class="dash-meta">
-                        <div>📧 ${escapeHtml(user.email || '')}</div>
-                        <div>🏢 ${escapeHtml(user.business || '')}</div>
-                        <div>📅 Requested: ${escapeHtml(date)}</div>
-                    </div>
-                    <div class="dashboard-actions">
-                        <button class="dashboard-btn primary" type="button" onclick="openChat(${index})">💬 Chat</button>
-                        <button class="dashboard-btn" type="button" onclick="removeAgent(${index})">🗑️ Remove</button>
-                    </div>
-                </article>
-            `;
-            }).join('');
-        }
-
-        // Remove agent
-        function removeAgent(index) {
-            if (confirm('Remove this AI agent from your preview team?')) {
-                hiredAgents.splice(index, 1);
-                saveAgents();
-                updateDashboard();
-            }
-        }
-
-        // Chat
-        function openChat(index) {
-            const hire = hiredAgents[index];
-            if (!hire || !hire.agent) return;
-            currentChatAgent = hire.agent;
-
-            document.getElementById('chatAvatar').textContent = hire.agent.avatar;
-            document.getElementById('chatAgentName').textContent = hire.agent.name;
-            document.getElementById('chatAgentRole').textContent = hire.agent.role;
-            document.getElementById('chatMessages').innerHTML = '';
-            const business = hire.user && hire.user.business ? hire.user.business : 'you';
-            addChatMessage(`Hi! I'm ${hire.agent.name}, your ${hire.agent.role}. How can I help ${business} today? 🤖`, 'bot');
-            document.getElementById('chatModal').classList.add('active');
-            setTimeout(() => document.getElementById('chatInput').focus(), 50);
-        }
-
-        // Demo chat: open Luna without sending a hire request.
-        function openDemoChat() {
-            currentChatAgent = { name: 'Luna', role: 'AI Receptionist', avatar: '🌙' };
-            document.getElementById('chatAvatar').textContent = '🌙';
-            document.getElementById('chatAgentName').textContent = 'Luna';
-            document.getElementById('chatAgentRole').textContent = 'AI Receptionist';
-            document.getElementById('chatMessages').innerHTML = '';
-            addChatMessage("Hi! I'm Luna, the AI Receptionist demo. Ask me about opening hours, prices or booking an appointment. 🌙", 'bot');
-            document.getElementById('chatModal').classList.add('active');
-            setTimeout(() => document.getElementById('chatInput').focus(), 50);
-        }
-
-        function closeChat() {
-            document.getElementById('chatModal').classList.remove('active');
-            currentChatAgent = null;
-        }
-
-        function extractReply(text) {
-            if (!text || !text.trim()) throw new Error('Empty chat response');
-            let data;
-            try {
-                data = JSON.parse(text);
-            } catch (error) {
-                return text.trim();
-            }
-            if (Array.isArray(data)) data = data[0];
-            if (typeof data === 'string') return data;
-            const reply = data && (data.output ?? data.reply ?? data.response ?? data.text ?? data.message);
-            return typeof reply === 'string' && reply.trim() ? reply.trim() : JSON.stringify(data);
-        }
-
-        async function postChat(url, payload) {
-            const controller = new AbortController();
-            const timer = setTimeout(() => controller.abort(), 30000);
-            try {
-                const response = await fetch(url, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload),
-                    signal: controller.signal
-                });
-                const text = await response.text();
-                if (!response.ok) {
-                    let detail = `HTTP ${response.status}`;
-                    try {
-                        const parsed = JSON.parse(text);
-                        if (parsed && parsed.error) detail = parsed.error;
-                    } catch (error) { /* keep the HTTP status */ }
-                    throw new Error(detail);
-                }
-                return extractReply(text);
-            } finally {
-                clearTimeout(timer);
-            }
-        }
-
-        async function requestAgentReply(agentName, systemPrompt, message) {
-            // Try the same-origin Netlify function first, then the webhook directly.
-            const attempts = agentName === 'Luna'
-                ? [
-                    { url: '/.netlify/functions/ask-luna', payload: { message, sessionId: lunaSessionId } },
-                    { url: 'https://dongle036-n8n.dochelper.org/webhook/agent/luna', payload: { message, sessionId: lunaSessionId } }
-                ]
-                : [
-                    { url: 'https://dongle036-n8n.dochelper.org/webhook/agent-chat', payload: { agent: agentName, system_prompt: systemPrompt, message } }
-                ];
-            let lastError = null;
-            for (const attempt of attempts) {
-                try {
-                    return await postChat(attempt.url, attempt.payload);
-                } catch (error) {
-                    lastError = error;
-                    console.warn('Chat request failed:', attempt.url, error.message || error);
-                }
-            }
-            throw lastError || new Error('Chat is not available');
-        }
-
-        async function sendChatMessage() {
-            if (chatBusy) return;
-            const input = document.getElementById('chatInput');
-            const message = input.value.trim();
-            if (!message) return;
-
-            addChatMessage(message, 'user');
-            input.value = '';
-            chatBusy = true;
-
-            const sendBtn = document.querySelector('.chat-send');
-            if (sendBtn) sendBtn.disabled = true;
-
-            const typingId = 'typing-' + Date.now();
-            addChatMessage('Thinking…', 'bot', typingId);
-
-            const agentName = currentChatAgent ? currentChatAgent.name : 'AI Agent';
-            const systemPrompt = AGENT_PROMPTS[agentName] || `You are ${agentName}, a helpful AI assistant.`;
-
-            try {
-                const reply = await requestAgentReply(agentName, systemPrompt, message);
-                removeChatMessage(typingId);
-                addChatMessage(reply, 'bot');
-            } catch (error) {
-                removeChatMessage(typingId);
-                const who = agentName === 'Luna' ? 'Luna' : 'This agent';
-                addChatMessage(`${who} is offline right now. Please email ${CONTACT_EMAIL} and we will get back to you.`, 'bot');
-            } finally {
-                chatBusy = false;
-                if (sendBtn) sendBtn.disabled = false;
-            }
-        }
-
-        function removeChatMessage(id) {
-            const node = document.getElementById(id);
-            if (node) node.remove();
-        }
-
-        function addChatMessage(text, type, id = null) {
-            const messages = document.getElementById('chatMessages');
-            const message = document.createElement('div');
-            message.className = `chat-message ${type}`;
-            message.textContent = text;
-            if (id) message.id = id;
-            messages.appendChild(message);
-            messages.scrollTop = messages.scrollHeight;
-        }
-
-        // Success message
-        function showSuccess() {
-            const msg = document.getElementById('successMessage');
-            msg.classList.add('active');
-            setTimeout(() => msg.classList.remove('active'), 5000);
-        }
-    </script>
+    <script src="/hireai/site.js"></script>
+    <script src="/hireai/landing.js"></script>
 </body>
 </html>
