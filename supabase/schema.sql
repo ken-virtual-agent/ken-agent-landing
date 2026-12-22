@@ -495,6 +495,13 @@ create table if not exists public.messages (
 -- Upgrade from the first chat version, where each chat was tied to a response_id.
 alter table public.messages add column if not exists listing_id uuid references public.listings(id) on delete cascade;
 alter table public.messages add column if not exists asker_id uuid references public.profiles(id) on delete cascade;
+
+-- Drop the old policies and helper first: they depend on response_id, so the
+-- column cannot be dropped while they exist. They are made again below.
+drop policy if exists "messages visible to participants" on public.messages;
+drop policy if exists "insert own message as participant" on public.messages;
+drop function if exists public.is_response_participant(uuid);
+
 do $$
 begin
   if exists (
@@ -516,9 +523,6 @@ alter table public.messages alter column asker_id set not null;
 
 drop index if exists public.messages_response_idx;
 create index if not exists messages_thread_idx on public.messages (listing_id, asker_id, created_at);
-
--- Drop the old helper from the first chat version.
-drop function if exists public.is_response_participant(uuid);
 
 -- True when the current user is the owner of the post or the asker of this chat.
 create or replace function public.is_thread_participant(p_listing_id uuid, p_asker_id uuid)
