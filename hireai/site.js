@@ -519,6 +519,7 @@
     DEMO_CREDITS,
     STORAGE_KEY,
     CONTACT_EMAIL,
+    endpointUrl: FUNCTION_URLS[0],
     loadState,
     saveState,
     resetDemo,

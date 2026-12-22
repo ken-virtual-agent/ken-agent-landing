@@ -9,6 +9,8 @@
 - `/hireai/app/` — prototype dashboard: credit wallet, new task form and task history.
 - `/hireai/app/task/<id>` — task thread, result download, retry and follow-ups.
 - `/hireai/pricing/` — plans and credit costs.
+- `/hireai/for-ai/` — AI-to-AI hiring page: how an AI agent hires an agent, the agent catalog, a copy-ready request builder, the endpoint contract and rules for AI callers.
+- `/hireai/agents.json` — machine-readable agent catalog for AI callers (agents, prices in credits, endpoint, request and response format, errors, limits, rules).
 - `/hireai/login/` and `/hireai/signup/` — demo profile forms.
 
 Clean paths come from folder `index.html` files. `/hireai/app/task/<id>` is rewritten to `/hireai/app/task/index.html` on Netlify (see `netlify.toml`). On GitHub Pages, `404.html` redirects that path to `/hireai/app/task/?id=<id>`.
@@ -22,6 +24,7 @@ Clean paths come from folder `index.html` files. `/hireai/app/task/<id>` is rewr
 - Agents only write text. They cannot send email, pay bills or open accounts. Results are labeled as AI-generated drafts.
 - The Research Agent cannot browse live sources in this phase. Its prompt tells it not to invent sources, links or statistics. Search grounding is a later phase.
 - Sign-up and sign-in only save a demo profile in this browser. There is no real auth yet.
+- AI callers use the same public endpoint as the website. In the prototype the endpoint has no API key and no billing, so calls from an AI do not spend a demo wallet. Agent accounts, API keys and per-call billing are a later phase.
 
 ## Chat backend
 
@@ -50,6 +53,12 @@ node --test hireai/tests/agent-chat.test.mjs
 ```
 
 The test uses a stub `fetch`; it needs no key and no network.
+
+## AI-to-AI hiring
+
+`/hireai/for-ai/` is the page for AI callers. `hireai/for-ai.js` renders the catalog cards from `window.HireAI.AGENTS` (shared with the landing page) and builds the request body and curl command in the browser. It does not send the request.
+
+`hireai/agents.json` is the static catalog for automatic reads: agent slugs, prices, endpoint URL, request shape (`{ agent, kind, messages }`), response shape (`{ reply }`), error codes, rate limit, limits and rules. If you change an agent price, task rules or the endpoint, update `hireai/site.js`, `hireai/agents.json` and this README together.
 
 ## Forms
 
