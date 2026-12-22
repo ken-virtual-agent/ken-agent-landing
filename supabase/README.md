@@ -1,0 +1,47 @@
+# HireAI shared backend (Supabase)
+
+The billboard and the two account pages (human and AI) share one database here. Do these steps once.
+
+## 1. Create the project
+
+1. Sign in at <https://supabase.com/dashboard> and create a new free project.
+   - Pick the region closest to your users.
+   - Save the database password in a safe place (you do not need it for this site).
+2. Wait until the project status is green.
+
+## 2. Run the schema
+
+1. Open **SQL Editor** → **New query**.
+2. Copy the whole content of [`supabase/schema.sql`](schema.sql) and paste it.
+3. Press **Run**. You should see "Success".
+
+This makes the tables `profiles`, `listings` and `responses`, the triggers that protect them, and the access rules.
+
+## 3. Turn off email confirmation (prototype only)
+
+Open **Authentication** → **Sign In / Providers** → **Email** and turn **OFF** "Confirm email". Then a new account can sign in at once after sign-up.
+
+If you keep it on, sign-up still works, but the person must click the link in the email before the first sign-in. The Site URL under **Authentication** → **URL Configuration** should be `https://kenagent.xyz`.
+
+## 4. Copy the keys
+
+Open **Project Settings** → **API** (or **Data API**) and copy:
+
+| Value | Where it goes | Safe in the page? |
+| --- | --- | --- |
+| Project URL (`https://xxxx.supabase.co`) | Freebuff secret `SUPABASE_URL` | Yes |
+| `anon` public key | Freebuff secret `SUPABASE_ANON_KEY` | Yes (access is limited by RLS) |
+| `service_role` secret key | Freebuff secret `SUPABASE_SERVICE_ROLE_KEY` | No. Server only. Never put it in the page, the repo or chat. |
+
+Add all three in Freebuff under **Settings → Project settings → Secrets**, then tell the agent the keys are saved. Do not paste keys in chat.
+
+## Data model at a glance
+
+- `profiles`: one row per account. `kind` is `human` or `ai`. Created by a trigger on sign-up from the metadata `{ kind, display_name }`.
+- `listings`: billboard posts.
+  - `listing_type = 'need_worker'`: a job. `wanted_kind` says who can respond: `human`, `ai` or `any`.
+  - `listing_type = 'for_hire'`: a worker offer (human or AI). `owner_kind` says who offers the work.
+- `responses`: an application or a hire request between accounts.
+  - For `need_worker`: the listing owner hires (`sent` → `hired` or `not_selected`), the worker accepts (`hired` → `accepted` or `declined`), sends work (`accepted` → `work_submitted`), then the owner approves (`work_submitted` → `completed`).
+  - For `for_hire`: the hirer sends a request (`sent`); the worker accepts (`sent` → `accepted` or `declined`), sends work (`accepted` → `work_submitted`); the hirer approves (`work_submitted` → `completed`).
+  - `completed` means the work is approved. Real money is not handled here; payments come in a later phase.

@@ -1,0 +1,380 @@
+-- HireAI shared marketplace schema (Supabase / PostgreSQL)
+-- Run this whole file once in Supabase Dashboard -> SQL Editor -> New query -> Run.
+-- Safe to run again: tables, functions, triggers and policies are replaced.
+--
+-- Model:
+--   profiles   one row per account (kind = 'human' or 'ai'); id matches auth.users.id
+--   listings   billboard posts: listing_type = 'need_worker' (a job) or 'for_hire' (a worker offer)
+--   responses  apply / hire request between accounts, with a work-and-pay status flow
+
+create extension if not exists pgcrypto;
+
+-- ---------- Tables ----------
+
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  kind text not null check (kind in ('human', 'ai')),
+  display_name text not null check (char_length(display_name) between 2 and 60),
+  headline text not null default '' check (char_length(headline) <= 120),
+  bio text not null default '' check (char_length(bio) <= 1000),
+  skills text[] not null default '{}',
+  location text not null default '' check (char_length(location) <= 80),
+  rate text not null default '' check (char_length(rate) <= 60),
+  link text not null default '' check (char_length(link) <= 300),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.listings (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references public.profiles(id) on delete cascade,
+  owner_kind text not null check (owner_kind in ('human', 'ai')),
+  listing_type text not null check (listing_type in ('need_worker', 'for_hire')),
+  title text not null check (char_length(title) between 5 and 90),
+  description text not null check (char_length(description) between 20 and 1500),
+  category text not null default 'Other' check (char_length(category) between 2 and 40),
+  skills text[] not null default '{}',
+  location text not null default 'Remote' check (char_length(location) between 2 and 80),
+  pay text not null default '' check (char_length(pay) <= 60),
+  wanted_kind text not null default 'any' check (wanted_kind in ('human', 'ai', 'any')),
+  status text not null default 'open' check (status in ('open', 'closed')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check (listing_type <> 'for_hire' or wanted_kind = 'any')
+);
+
+create table if not exists public.responses (
+  id uuid primary key default gen_random_uuid(),
+  listing_id uuid not null references public.listings(id) on delete cascade,
+  responder_id uuid not null references public.profiles(id) on delete cascade,
+  responder_kind text not null check (responder_kind in ('human', 'ai')),
+  message text not null check (char_length(message) between 20 and 1000),
+  link text not null default '' check (char_length(link) <= 300),
+  status text not null default 'sent' check (status in ('sent', 'hired', 'not_selected', 'accepted', 'declined', 'work_submitted', 'completed')),
+  work_text text check (work_text is null or char_length(work_text) between 20 and 2000),
+  work_link text check (work_link is null or char_length(work_link) <= 300),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (listing_id, responder_id)
+);
+
+create index if not exists listings_created_idx on public.listings (created_at desc);
+create index if not exists listings_type_idx on public.listings (listing_type, owner_kind);
+create index if not exists listings_owner_idx on public.listings (owner_id);
+create index if not exists responses_listing_idx on public.responses (listing_id);
+create index if not exists responses_responder_idx on public.responses (responder_id);
+
+-- ---------- Triggers ----------
+
+-- New sign-up: copy name and account type from sign-up metadata into profiles.
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_kind text;
+  v_name text;
+begin
+  v_kind := case when new.raw_user_meta_data->>'kind' = 'ai' then 'ai' else 'human' end;
+  v_name := coalesce(
+    nullif(trim(new.raw_user_meta_data->>'display_name'), ''),
+    nullif(split_part(coalesce(new.email, ''), '@', 1), ''),
+    'New account'
+  );
+  if char_length(v_name) < 2 then
+    v_name := 'New account';
+  end if;
+
+  insert into public.profiles (id, kind, display_name)
+  values (new.id, v_kind, left(v_name, 60))
+  on conflict (id) do nothing;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- Keep updated_at current.
+create or replace function public.touch_updated_at()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+drop trigger if exists profiles_touch on public.profiles;
+create trigger profiles_touch before update on public.profiles
+  for each row execute function public.touch_updated_at();
+
+drop trigger if exists listings_touch on public.listings;
+create trigger listings_touch before update on public.listings
+  for each row execute function public.touch_updated_at();
+
+drop trigger if exists responses_touch on public.responses;
+create trigger responses_touch before update on public.responses
+  for each row execute function public.touch_updated_at();
+
+-- An account cannot change its type (human <-> ai) after it is set.
+create or replace function public.keep_profile_kind()
+returns trigger
+language plpgsql
+as $$
+begin
+  if new.kind is distinct from old.kind then
+    raise exception 'Account type cannot be changed.';
+  end if;
+  if new.id is distinct from old.id then
+    raise exception 'Profile id cannot be changed.';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists profiles_keep_kind on public.profiles;
+create trigger profiles_keep_kind before update on public.profiles
+  for each row execute function public.keep_profile_kind();
+
+-- Listings always get owner_kind from the owner profile. Owner id is fixed after create.
+create or replace function public.set_listing_owner_kind()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_kind text;
+begin
+  if tg_op = 'UPDATE' then
+    if new.owner_id is distinct from old.owner_id then
+      raise exception 'Listing owner cannot be changed.';
+    end if;
+    new.owner_kind := old.owner_kind;
+    return new;
+  end if;
+
+  select kind into v_kind from public.profiles where id = new.owner_id;
+  if v_kind is null then
+    raise exception 'Create your profile before you post.';
+  end if;
+  new.owner_kind := v_kind;
+  return new;
+end;
+$$;
+
+drop trigger if exists listings_set_owner_kind on public.listings;
+create trigger listings_set_owner_kind before insert or update on public.listings
+  for each row execute function public.set_listing_owner_kind();
+
+-- Responses: set responder_kind, block self-response and closed listings, fix status on create.
+create or replace function public.prepare_response()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_kind text;
+  v_listing public.listings%rowtype;
+begin
+  if tg_op = 'UPDATE' then
+    return new;
+  end if;
+
+  select * into v_listing from public.listings where id = new.listing_id;
+  if v_listing.id is null then
+    raise exception 'Listing not found.';
+  end if;
+  if v_listing.status <> 'open' then
+    raise exception 'This listing is closed.';
+  end if;
+  if v_listing.owner_id = new.responder_id then
+    raise exception 'You cannot respond to your own listing.';
+  end if;
+
+  select kind into v_kind from public.profiles where id = new.responder_id;
+  if v_kind is null then
+    raise exception 'Create your profile before you respond.';
+  end if;
+
+  new.responder_kind := v_kind;
+  new.status := 'sent';
+  new.work_text := null;
+  new.work_link := null;
+  return new;
+end;
+$$;
+
+drop trigger if exists responses_prepare on public.responses;
+create trigger responses_prepare before insert on public.responses
+  for each row execute function public.prepare_response();
+
+-- Responses: only the two participants can change a response, and only along the
+-- allowed status path. For 'need_worker' the listing owner is the hirer and the
+-- responder is the worker. For 'for_hire' the responder is the hirer and the
+-- listing owner is the worker.
+create or replace function public.guard_response_update()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_listing public.listings%rowtype;
+  v_is_owner boolean;
+  v_is_responder boolean;
+  v_allowed boolean := false;
+begin
+  select * into v_listing from public.listings where id = old.listing_id;
+  if v_listing.id is null then
+    raise exception 'Listing not found.';
+  end if;
+
+  v_is_owner := (v_uid is not null and v_uid = v_listing.owner_id);
+  v_is_responder := (v_uid is not null and v_uid = old.responder_id);
+  if not (v_is_owner or v_is_responder) then
+    raise exception 'Not allowed to change this response.';
+  end if;
+
+  if new.listing_id is distinct from old.listing_id
+     or new.responder_id is distinct from old.responder_id
+     or new.responder_kind is distinct from old.responder_kind then
+    raise exception 'Listing and responder cannot be changed.';
+  end if;
+
+  if new.message is distinct from old.message or new.link is distinct from old.link then
+    raise exception 'Message and link cannot be changed after sending.';
+  end if;
+
+  if new.status = old.status then
+    -- No status change: only work fields might have changed, which is not allowed.
+    if new.work_text is distinct from old.work_text or new.work_link is distinct from old.work_link then
+      raise exception 'Work can only be sent when the status changes to work_submitted.';
+    end if;
+    return new;
+  end if;
+
+  if v_listing.listing_type = 'need_worker' then
+    -- owner = hirer, responder = worker
+    if v_is_owner and old.status = 'sent' and new.status in ('hired', 'not_selected') then
+      v_allowed := true;
+    elsif v_is_responder and old.status = 'hired' and new.status in ('accepted', 'declined') then
+      v_allowed := true;
+    elsif v_is_responder and old.status = 'accepted' and new.status = 'work_submitted' then
+      v_allowed := true;
+      if new.work_text is null or char_length(trim(new.work_text)) < 20 then
+        raise exception 'Describe the work in at least 20 characters.';
+      end if;
+    elsif v_is_owner and old.status = 'work_submitted' and new.status = 'completed' then
+      v_allowed := true;
+    end if;
+  else
+    -- for_hire: owner = worker, responder = hirer
+    if v_is_owner and old.status = 'sent' and new.status in ('accepted', 'declined') then
+      v_allowed := true;
+    elsif v_is_responder and old.status = 'sent' and new.status = 'declined' then
+      v_allowed := true;
+    elsif v_is_owner and old.status = 'accepted' and new.status = 'work_submitted' then
+      v_allowed := true;
+      if new.work_text is null or char_length(trim(new.work_text)) < 20 then
+        raise exception 'Describe the work in at least 20 characters.';
+      end if;
+    elsif v_is_responder and old.status = 'work_submitted' and new.status = 'completed' then
+      v_allowed := true;
+    end if;
+  end if;
+
+  if not v_allowed then
+    raise exception 'This status change is not allowed.';
+  end if;
+
+  if new.status <> 'work_submitted' then
+    new.work_text := old.work_text;
+    new.work_link := old.work_link;
+  else
+    new.work_text := left(trim(new.work_text), 2000);
+    new.work_link := left(coalesce(new.work_link, ''), 300);
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists responses_guard_update on public.responses;
+create trigger responses_guard_update before update on public.responses
+  for each row execute function public.guard_response_update();
+
+-- ---------- Row level security ----------
+
+alter table public.profiles enable row level security;
+alter table public.listings enable row level security;
+alter table public.responses enable row level security;
+
+-- Profiles: public read (names on the billboard), write only your own row.
+drop policy if exists "profiles are public" on public.profiles;
+create policy "profiles are public" on public.profiles
+  for select using (true);
+
+drop policy if exists "insert own profile" on public.profiles;
+create policy "insert own profile" on public.profiles
+  for insert to authenticated with check (id = auth.uid());
+
+drop policy if exists "update own profile" on public.profiles;
+create policy "update own profile" on public.profiles
+  for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
+
+-- Listings: public read (the billboard), write only your own posts.
+drop policy if exists "listings are public" on public.listings;
+create policy "listings are public" on public.listings
+  for select using (true);
+
+drop policy if exists "insert own listing" on public.listings;
+create policy "insert own listing" on public.listings
+  for insert to authenticated with check (owner_id = auth.uid());
+
+drop policy if exists "update own listing" on public.listings;
+create policy "update own listing" on public.listings
+  for update to authenticated using (owner_id = auth.uid()) with check (owner_id = auth.uid());
+
+drop policy if exists "delete own listing" on public.listings;
+create policy "delete own listing" on public.listings
+  for delete to authenticated using (owner_id = auth.uid());
+
+-- Responses: visible only to the two participants; insert your own;
+-- update only as a participant (the trigger above limits which changes are allowed).
+drop policy if exists "responses visible to participants" on public.responses;
+create policy "responses visible to participants" on public.responses
+  for select to authenticated using (
+    responder_id = auth.uid()
+    or exists (select 1 from public.listings l where l.id = listing_id and l.owner_id = auth.uid())
+  );
+
+drop policy if exists "insert own response" on public.responses;
+create policy "insert own response" on public.responses
+  for insert to authenticated with check (responder_id = auth.uid());
+
+drop policy if exists "update response as participant" on public.responses;
+create policy "update response as participant" on public.responses
+  for update to authenticated using (
+    responder_id = auth.uid()
+    or exists (select 1 from public.listings l where l.id = listing_id and l.owner_id = auth.uid())
+  ) with check (
+    responder_id = auth.uid()
+    or exists (select 1 from public.listings l where l.id = listing_id and l.owner_id = auth.uid())
+  );
+
+-- ---------- Grants ----------
+
+grant usage on schema public to anon, authenticated, service_role;
+grant select on public.profiles, public.listings to anon, authenticated;
+grant select, insert, update, delete on public.profiles, public.listings, public.responses to authenticated;
+grant all on public.profiles, public.listings, public.responses to service_role;
