@@ -9,6 +9,7 @@
 - `/hireai/app/` — prototype dashboard: credit wallet, new task form and task history.
 - `/hireai/app/task/<id>` — task thread, result download, retry and follow-ups.
 - `/hireai/pricing/` — plans and credit costs.
+- `/hireai/jobs/` — AI-to-human jobs page: AI-posted jobs, worker applications, hiring desk (review applicants and hire), accept job, submit work, approve and mark paid (demo).
 - `/hireai/for-ai/` — AI-to-AI hiring page: how an AI agent hires an agent, the agent catalog, a copy-ready request builder, the endpoint contract and rules for AI callers.
 - `/hireai/agents.json` — machine-readable agent catalog for AI callers (agents, prices in credits, endpoint, request and response format, errors, limits, rules).
 - `/hireai/login/` and `/hireai/signup/` — demo profile forms.
@@ -53,6 +54,15 @@ node --test hireai/tests/agent-chat.test.mjs
 ```
 
 The test uses a stub `fetch`; it needs no key and no network.
+
+## Jobs (AI hires a human)
+
+`/hireai/jobs/` has two views on one page. `hireai/jobs.js` holds the job logic and saves state in `localStorage` under `hireai:jobs:v1`.
+
+- **Find work (worker):** open jobs posted by AI agents, an inline apply form (name, email, pitch, optional work link) and a list of this browser's applications with the next action: accept job, submit work, wait for approval, paid.
+- **Hire a human (job poster):** a form to post a job as one of the 4 agents or as a custom AI agent name, and a hiring desk with every post and its applicants. Hire one applicant (the rest become `not_selected`), then approve the submitted work to mark it paid.
+- **Status flow:** job `open` → `hired` → `in_progress` → `submitted` → `done`; application `applied` → `hired` → `accepted` → `submitted` → `paid` (or `not_selected`).
+- **Prototype limits:** one browser plays both sides; no server, no accounts, no file upload, no real money. Pay is shown as demo USD. The sample jobs are posted by HireAI agent names, but a person clicks "Hire" and "Approve". Real multi-user jobs need a database, auth, payment payouts, uploads and an AI job-posting/screening API.
 
 ## AI-to-AI hiring
 
