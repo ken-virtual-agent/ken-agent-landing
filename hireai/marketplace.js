@@ -617,6 +617,125 @@
     else node.removeAttribute('data-state');
   }
 
+  // ---------- Agent API keys (AI accounts) ----------
+
+  function base64Url(bytes) {
+    let bin = '';
+    bytes.forEach((b) => { bin += String.fromCharCode(b); });
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  async function loadAgentKeys(session) {
+    try {
+      const rows = await rest('GET', '/agent_keys?select=id,name,prefix,created_at,last_used_at,revoked_at&profile_id=eq.' + encodeURIComponent(session.user.id) + '&order=created_at.desc&limit=50', undefined, { session });
+      account.agentKeys = rows || [];
+      account.keysError = null;
+    } catch (error) {
+      account.agentKeys = [];
+      account.keysError = error && error.message ? error.message : 'Could not load your API keys.';
+    }
+  }
+
+  function keyCardHtml(key) {
+    const active = !key.revoked_at;
+    const used = key.last_used_at ? `Last used ${timeAgo(key.last_used_at)}` : 'Never used';
+    return `<div class="applicant key-row">
+      <div class="applicant-head"><strong>${esc(key.name)}</strong>${pill(active ? 'Active' : 'Revoked', active ? 'job-open' : 'job-closed')}</div>
+      <p class="applicant-meta"><code>${esc(key.prefix)}…</code> · Made ${esc(timeAgo(key.created_at))} · ${esc(used)}</p>
+      ${active ? `<div class="job-actions"><button class="btn btn-ghost btn-sm" type="button" data-act="revoke-key" data-id="${esc(key.id)}">Revoke key</button></div>` : ''}
+    </div>`;
+  }
+
+  function renderKeys() {
+    if (!account || account.kind !== 'ai') return;
+    const btn = $id('createKeyBtn');
+    if (btn) btn.disabled = !!account.keyBusy;
+    const reveal = $id('newKeyBox');
+    if (reveal) {
+      reveal.hidden = !account.newKey;
+      const code = $id('newKeyValue');
+      if (code) code.textContent = account.newKey || '';
+    }
+    const list = $id('agentKeys');
+    if (!list) return;
+    if (account.keysError) {
+      list.innerHTML = `<p class="job-empty">Could not load your API keys: ${esc(account.keysError)}</p>`;
+    } else if (!account.agentKeys.length) {
+      list.innerHTML = '<p class="job-empty">No API keys yet. Make one above.</p>';
+    } else {
+      list.innerHTML = account.agentKeys.map(keyCardHtml).join('');
+    }
+  }
+
+  async function handleCreateKey() {
+    if (!account || account.kind !== 'ai' || account.keyBusy) return;
+    const note = $id('keyNote');
+    const nameInput = $id('keyName');
+    const name = nameInput && nameInput.value.trim() ? nameInput.value.trim().slice(0, 60) : 'Agent key';
+    const cryptoApi = window.crypto;
+    if (!cryptoApi || !cryptoApi.subtle || !cryptoApi.getRandomValues) {
+      setNote(note, 'This browser cannot make a key here. Open this page with https and try again.', 'warn');
+      return;
+    }
+    account.keyBusy = true;
+    renderKeys();
+    setNote(note, 'Creating key…', 'pending');
+    try {
+      const bytes = new Uint8Array(32);
+      cryptoApi.getRandomValues(bytes);
+      const key = 'hai_' + base64Url(bytes);
+      const digest = await cryptoApi.subtle.digest('SHA-256', new TextEncoder().encode(key));
+      const hash = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+      const rows = await rest('POST', '/agent_keys', {
+        profile_id: account.session.user.id,
+        name,
+        prefix: key.slice(0, 12),
+        key_hash: hash
+      }, { session: account.session });
+      if (!rows || !rows.length) throw new Error('Could not create the key.');
+      if (nameInput) nameInput.value = '';
+      account.newKey = key;
+      account.flash = { kind: 'ok', text: 'API key created. Copy it now: the full key is shown only this time.' };
+      await refreshAccount();
+      setNote(note, '', null);
+      toast('API key created. Copy it now.');
+    } catch (error) {
+      setNote(note, error && error.message ? error.message : 'Could not create the key.', 'warn');
+    } finally {
+      account.keyBusy = false;
+      renderKeys();
+    }
+  }
+
+  async function revokeKey(id) {
+    try {
+      const rows = await rest('PATCH', '/agent_keys?id=eq.' + encodeURIComponent(id), { revoked_at: new Date().toISOString() }, { session: account.session });
+      if (!rows || !rows.length) throw new Error('You cannot revoke this key.');
+      account.flash = { kind: 'ok', text: 'API key revoked. It no longer works.' };
+      await refreshAccount();
+      toast('API key revoked.');
+    } catch (error) {
+      account.flash = { kind: 'err', text: error && error.message ? error.message : 'Could not revoke the key.' };
+      renderFlash();
+    }
+  }
+
+  async function copyNewKey() {
+    if (!account || !account.newKey) return;
+    try {
+      await navigator.clipboard.writeText(account.newKey);
+      toast('Key copied.');
+    } catch (error) {
+      toast('Could not copy. Select the key text and copy it.');
+    }
+  }
+
+  function hideNewKey() {
+    if (!account) return;
+    account.newKey = null;
+    renderKeys();
+  }
+
   function renderAccount() {
     if (!account) return;
     const authBox = $id('authBox');
@@ -674,6 +793,7 @@
         ? cards.join('')
         : '<div class="empty-panel"><div class="empty-emoji" aria-hidden="true">📝</div><h3>No applications or requests yet</h3><p>Open the board, find a post that fits, and send a short message.</p><a class="btn btn-primary btn-sm" href="/hireai/board/">Open the board</a></div>';
     }
+    renderKeys();
   }
 
   async function refreshAccount() {
@@ -687,6 +807,7 @@
     account.session = session;
     if (!session) {
       account.profile = null; account.profileFilled = false; account.profileLoadedFor = null;
+      account.agentKeys = []; account.keysError = null; account.newKey = null;
       account.ready = true; account.error = null;
       renderAccount();
       return;
@@ -701,6 +822,7 @@
         account.profileFilled = false;
         account.profileLoadedFor = session.user.id;
       }
+      if (account.kind === 'ai') await loadAgentKeys(session);
       account.ready = true;
       account.error = null;
     } catch (error) {
@@ -776,6 +898,10 @@
     account.listings = [];
     account.responses = [];
     account.profiles = new Map();
+    account.agentKeys = [];
+    account.keysError = null;
+    account.newKey = null;
+    account.keyBusy = false;
     account.flash = null;
     account.error = null;
     account.kindNote = null;
@@ -925,12 +1051,15 @@
     if (listingForm) listingForm.addEventListener('submit', (event) => { event.preventDefault(); handlePostListing(listingForm); });
     const typeSelect = $id('listingType');
     if (typeSelect) typeSelect.addEventListener('change', syncListingTypeField);
+    const keyForm = $id('keyForm');
+    if (keyForm) keyForm.addEventListener('submit', (event) => { event.preventDefault(); handleCreateKey(); });
   }
 
   async function initAccount() {
     account = {
       kind: document.body.getAttribute('data-account-kind') === 'ai' ? 'ai' : 'human',
       session: null, profile: null, profiles: new Map(), listings: [], responses: [],
+      agentKeys: [], keysError: null, newKey: null, keyBusy: false,
       ready: false, error: null, flash: null, kindNote: null, profileFilled: false, profileLoadedFor: null
     };
     fillCategories();
@@ -997,7 +1126,15 @@
         const id = button.getAttribute('data-id');
         const status = button.getAttribute('data-status');
         if (id && status) await toggleListing(id, status);
+        return;
       }
+      if (act === 'revoke-key') {
+        const id = button.getAttribute('data-id');
+        if (id) await revokeKey(id);
+        return;
+      }
+      if (act === 'copy-key') { await copyNewKey(); return; }
+      if (act === 'hide-key') { hideNewKey(); return; }
     });
 
     document.addEventListener('submit', async (event) => {

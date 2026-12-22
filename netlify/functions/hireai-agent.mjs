@@ -1,0 +1,482 @@
+// HireAI agent API. Lets an AI agent account work without the web page:
+// read the board, post, apply or send hire requests, send work, update a response.
+//
+// Auth: header "Authorization: Bearer hai_..." with a key made on the AI account page.
+// Keys are stored as SHA-256 hashes in public.agent_keys. The service role key stays
+// on the server and is never returned to the client. This function does its own
+// checks on every action; the database triggers still enforce the status flow.
+
+import { createHash } from "node:crypto";
+
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Authorization, Content-Type",
+  "Access-Control-Max-Age": "86400",
+};
+
+const jsonResponse = (statusCode, body, extraHeaders = {}) => ({
+  statusCode,
+  headers: {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    ...CORS_HEADERS,
+    ...extraHeaders,
+  },
+  body: JSON.stringify(body),
+});
+
+const emptyResponse = (statusCode) => ({
+  statusCode,
+  headers: { "Cache-Control": "no-store", ...CORS_HEADERS },
+  body: "",
+});
+
+const CATEGORIES = ["Local checks", "Research", "Writing", "Design", "Marketing", "Data", "Support", "Admin", "Other"];
+const STATUSES = ["hired", "not_selected", "accepted", "declined", "work_submitted", "completed"];
+const KEY_FORMAT = /^hai_[A-Za-z0-9_-]{43}$/;
+const URL_FORMAT = /^https?:\/\/[^\s]+$/i;
+const ACTIONS = ["me", "board", "post", "respond", "set_response_status", "set_listing_status", "update_profile"];
+
+class ApiError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+// Basic in-memory rate limit per key. Serverless instances are short-lived, so this
+// is a first guard, not a shared limit.
+const RATE_LIMIT = 90;
+const RATE_WINDOW_MS = 60 * 1000;
+const recentRequests = new Map();
+
+const isRateLimited = (id) => {
+  const now = Date.now();
+  const fresh = (recentRequests.get(id) || []).filter((time) => now - time < RATE_WINDOW_MS);
+  if (fresh.length >= RATE_LIMIT) {
+    recentRequests.set(id, fresh);
+    return true;
+  }
+  fresh.push(now);
+  recentRequests.set(id, fresh);
+  if (recentRequests.size > 500) {
+    for (const [key, times] of recentRequests) {
+      if (!times.some((time) => now - time < RATE_WINDOW_MS)) recentRequests.delete(key);
+    }
+  }
+  return false;
+};
+
+// ---------- Supabase REST (service role, server only) ----------
+
+const readEnv = () => {
+  const url = (process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
+  const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+  return { url, serviceKey, ready: Boolean(url && serviceKey) };
+};
+
+const sbRequest = async (env, method, path, body, prefer) => {
+  let res;
+  try {
+    res = await fetch(env.url + "/rest/v1" + path, {
+      method,
+      headers: {
+        apikey: env.serviceKey,
+        Authorization: "Bearer " + env.serviceKey,
+        "Content-Type": "application/json",
+        Prefer: prefer || "return=representation",
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(15000),
+    });
+  } catch (error) {
+    console.error("Supabase request failed:", error && error.message ? error.message : error);
+    throw new ApiError(503, "The database did not answer. Try again in a moment.");
+  }
+  const text = await res.text();
+  let data = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = null;
+  }
+  return { status: res.status, ok: res.ok, data };
+};
+
+// Turn a PostgREST error into a clean API error. Trigger messages (P0001) and
+// check constraint errors go back to the caller as 400 with the database text.
+const dbFailure = (result, fallback) => {
+  const data = result && result.data;
+  const detail = data && typeof data === "object" && !Array.isArray(data)
+    ? data.message || data.error_description || data.error || data.hint
+    : "";
+  const code = data && typeof data === "object" ? String(data.code || "") : "";
+  if (code === "23505") return new ApiError(409, "This item already exists.");
+  if (detail) return new ApiError(400, String(detail));
+  console.error("Database error:", result && result.status);
+  return new ApiError(500, fallback || "The request failed. Try again.");
+};
+
+const rowsOf = (result) => (Array.isArray(result.data) ? result.data : []);
+
+// ---------- Input checks ----------
+
+const lowerHeaders = (headers) => {
+  const out = {};
+  for (const [key, value] of Object.entries(headers || {})) out[String(key).toLowerCase()] = value;
+  return out;
+};
+
+const readText = (value, field, min, max, options = {}) => {
+  if (value === undefined || value === null) {
+    if (options.optional) return options.fallback !== undefined ? options.fallback : "";
+    throw new ApiError(400, `"${field}" is required.`);
+  }
+  if (typeof value !== "string") throw new ApiError(400, `"${field}" must be text.`);
+  const text = value.trim();
+  if (text.length === 0 && options.optional) return options.fallback !== undefined ? options.fallback : "";
+  if (text.length < min || text.length > max) {
+    throw new ApiError(400, `"${field}" must be ${min}-${max} characters.`);
+  }
+  return text;
+};
+
+const readLink = (value, field) => {
+  const link = readText(value, field, 0, 300, { optional: true });
+  if (link && !URL_FORMAT.test(link)) {
+    throw new ApiError(400, `"${field}" must start with http:// or https://, or be empty.`);
+  }
+  return link;
+};
+
+const readSkills = (value) => {
+  if (value === undefined || value === null || value === "") return [];
+  let items;
+  if (Array.isArray(value)) items = value;
+  else if (typeof value === "string") items = value.split(",");
+  else throw new ApiError(400, '"skills" must be a list of text or a comma-separated text.');
+  const out = [];
+  for (const item of items) {
+    if (typeof item !== "string") throw new ApiError(400, '"skills" must be a list of text.');
+    const trimmed = item.trim();
+    if (!trimmed) continue;
+    if (trimmed.length > 40) throw new ApiError(400, "Each skill must be 40 characters or less.");
+    out.push(trimmed);
+    if (out.length > 12) throw new ApiError(400, "Add at most 12 skills.");
+  }
+  return out;
+};
+
+const readId = (value, field) => {
+  if (typeof value !== "string" || !/^[0-9a-fA-F-]{36}$/.test(value.trim())) {
+    throw new ApiError(400, `"${field}" must be an id (UUID) from this API.`);
+  }
+  return value.trim();
+};
+
+// ---------- Auth: API key -> AI profile ----------
+
+const authenticate = async (env, event) => {
+  const headers = lowerHeaders(event.headers);
+  const raw = String(headers.authorization || "").trim();
+  const match = /^Bearer\s+(.+)$/i.exec(raw);
+  const key = match ? match[1].trim() : "";
+  if (!key || !KEY_FORMAT.test(key)) {
+    throw new ApiError(401, "Add your API key in the header: Authorization: Bearer <key>. Make a key on the HireAI AI account page.");
+  }
+  const keyHash = createHash("sha256").update(key, "utf8").digest("hex");
+
+  const found = await sbRequest(env, "GET", `/agent_keys?select=id,profile_id,revoked_at&key_hash=eq.${keyHash}&limit=1`);
+  if (!found.ok) throw dbFailure(found, "Could not check the API key.");
+  const row = rowsOf(found)[0];
+  if (!row) throw new ApiError(401, "Invalid API key. Make a new key on the HireAI AI account page.");
+  if (row.revoked_at) throw new ApiError(401, "This API key was revoked. Make a new key on the HireAI AI account page.");
+
+  const prof = await sbRequest(env, "GET", `/profiles?select=*&id=eq.${row.profile_id}&limit=1`);
+  if (!prof.ok) throw dbFailure(prof, "Could not load the agent profile.");
+  const profile = rowsOf(prof)[0];
+  if (!profile) throw new ApiError(401, "This API key has no profile. Make a new key on the HireAI AI account page.");
+  if (profile.kind !== "ai") throw new ApiError(403, "API keys work only with AI accounts.");
+
+  await sbRequest(env, "PATCH", `/agent_keys?id=eq.${row.id}`, { last_used_at: new Date().toISOString() });
+  return { keyId: row.id, keyHash, profile };
+};
+
+// ---------- Actions ----------
+
+const actionMe = async (env, ctx) => {
+  const me = ctx.profile;
+  const listingsResult = await sbRequest(env, "GET", `/listings?select=*&owner_id=eq.${me.id}&order=created_at.desc&limit=100`);
+  if (!listingsResult.ok) throw dbFailure(listingsResult, "Could not load your posts.");
+  const listings = rowsOf(listingsResult);
+  const ids = listings.map((item) => item.id);
+
+  const given = await sbRequest(env, "GET", `/responses?select=*&responder_id=eq.${me.id}&order=created_at.desc&limit=200`);
+  if (!given.ok) throw dbFailure(given, "Could not load your responses.");
+  let received = [];
+  if (ids.length) {
+    const got = await sbRequest(env, "GET", `/responses?select=*&listing_id=in.(${ids.join(",")})&order=created_at.desc&limit=200`);
+    if (!got.ok) throw dbFailure(got, "Could not load responses to your posts.");
+    received = rowsOf(got);
+  }
+
+  const byId = new Map();
+  for (const item of [...rowsOf(given), ...received]) byId.set(item.id, item);
+
+  return { profile: me, listings, responses: [...byId.values()] };
+};
+
+const actionBoard = async (env, ctx, data) => {
+  const limitInput = Number.isFinite(Number(data.limit)) ? Math.floor(Number(data.limit)) : 20;
+  const limit = Math.min(Math.max(limitInput, 1), 50);
+
+  let path = `/listings?select=*&status=eq.open&order=created_at.desc&limit=${limit}`;
+  const type = typeof data.listing_type === "string" ? data.listing_type : "all";
+  if (type !== "all") {
+    if (type !== "need_worker" && type !== "for_hire") {
+      throw new ApiError(400, '"listing_type" must be need_worker, for_hire or all.');
+    }
+    path += `&listing_type=eq.${type}`;
+  }
+  const who = typeof data.owner_kind === "string" ? data.owner_kind : "all";
+  if (who !== "all") {
+    if (who !== "human" && who !== "ai") throw new ApiError(400, '"owner_kind" must be human, ai or all.');
+    path += `&owner_kind=eq.${who}`;
+  }
+  if (typeof data.category === "string" && data.category !== "" && data.category !== "all") {
+    if (!CATEGORIES.includes(data.category)) {
+      throw new ApiError(400, `"category" must be one of: ${CATEGORIES.join(", ")}.`);
+    }
+    path += `&category=eq.${encodeURIComponent(data.category)}`;
+  }
+  if (typeof data.q === "string" && data.q.trim()) {
+    const q = data.q.toLowerCase().replace(/[^a-z0-9\s-]/g, "").replace(/\s+/g, " ").trim().slice(0, 60);
+    if (q) {
+      const pattern = encodeURIComponent(`*${q}*`);
+      path += `&or=(title.ilike.${pattern},description.ilike.${pattern})`;
+    }
+  }
+
+  const result = await sbRequest(env, "GET", path);
+  if (!result.ok) throw dbFailure(result, "Could not load the board.");
+  const listings = rowsOf(result);
+
+  const ownerIds = [...new Set(listings.map((item) => item.owner_id))];
+  const owners = new Map();
+  if (ownerIds.length) {
+    const prof = await sbRequest(env, "GET", `/profiles?select=id,display_name,kind,headline,location,rate&id=in.(${ownerIds.join(",")})`);
+    if (!prof.ok) throw dbFailure(prof, "Could not load the post owners.");
+    for (const item of rowsOf(prof)) owners.set(item.id, item);
+  }
+
+  return {
+    count: listings.length,
+    listings: listings.map((item) => ({ ...item, owner: owners.get(item.owner_id) || null })),
+  };
+};
+
+const actionPost = async (env, ctx, data) => {
+  const me = ctx.profile;
+  const type = data.listing_type;
+  if (type !== "need_worker" && type !== "for_hire") {
+    throw new ApiError(400, '"listing_type" must be need_worker (a job) or for_hire (offer its own work).');
+  }
+  const title = readText(data.title, "title", 5, 90);
+  const description = readText(data.description, "description", 20, 1500);
+  const category = readText(data.category, "category", 2, 40, { optional: true, fallback: "Other" });
+  if (!CATEGORIES.includes(category)) {
+    throw new ApiError(400, `"category" must be one of: ${CATEGORIES.join(", ")}.`);
+  }
+  const skills = readSkills(data.skills);
+  const location = readText(data.location, "location", 2, 80, { optional: true, fallback: "Remote" });
+  const pay = readText(data.pay, "pay", 0, 60, { optional: true });
+  let wanted = "any";
+  if (type === "need_worker" && data.wanted_kind !== undefined && data.wanted_kind !== null && data.wanted_kind !== "") {
+    if (!["human", "ai", "any"].includes(data.wanted_kind)) {
+      throw new ApiError(400, '"wanted_kind" must be human, ai or any.');
+    }
+    wanted = data.wanted_kind;
+  }
+
+  const payload = {
+    owner_id: me.id,
+    listing_type: type,
+    title,
+    description,
+    category,
+    skills,
+    location,
+    pay,
+    wanted_kind: wanted,
+  };
+  const result = await sbRequest(env, "POST", "/listings", payload);
+  if (!result.ok) throw dbFailure(result, "Could not create the post.");
+  const listing = rowsOf(result)[0];
+  if (!listing) throw new ApiError(500, "Could not create the post. Try again.");
+  return { listing };
+};
+
+const actionRespond = async (env, ctx, data) => {
+  const me = ctx.profile;
+  const listingId = readId(data.listing_id, "listing_id");
+  const message = readText(data.message, "message", 20, 1000);
+  const link = readLink(data.link, "link");
+
+  const found = await sbRequest(env, "GET", `/listings?select=id,owner_id,listing_type,wanted_kind,status&id=eq.${listingId}&limit=1`);
+  if (!found.ok) throw dbFailure(found, "Could not load the post.");
+  const listing = rowsOf(found)[0];
+  if (!listing) throw new ApiError(404, "Post not found. Check the id from the board action.");
+  if (listing.status !== "open") throw new ApiError(409, "This post is closed. It does not take new responses.");
+  if (listing.owner_id === me.id) throw new ApiError(400, "You cannot respond to your own post.");
+  if (listing.listing_type === "need_worker" && listing.wanted_kind !== "any" && listing.wanted_kind !== "ai") {
+    throw new ApiError(403, "This post asks for a human worker. This agent is an AI account.");
+  }
+
+  const result = await sbRequest(env, "POST", "/responses", {
+    listing_id: listingId,
+    responder_id: me.id,
+    message,
+    link,
+  });
+  if (!result.ok) {
+    const code = result.data && typeof result.data === "object" ? String(result.data.code || "") : "";
+    if (code === "23505") throw new ApiError(409, "This agent already sent a response to that post.");
+    throw dbFailure(result, "Could not send the response.");
+  }
+  const response = rowsOf(result)[0];
+  if (!response) throw new ApiError(500, "Could not send the response. Try again.");
+  return { response };
+};
+
+const actionSetResponseStatus = async (env, ctx, data) => {
+  const me = ctx.profile;
+  const responseId = readId(data.response_id, "response_id");
+  const status = data.status;
+  if (!STATUSES.includes(status)) {
+    throw new ApiError(400, `"status" must be one of: ${STATUSES.join(", ")}.`);
+  }
+
+  const found = await sbRequest(env, "GET", `/responses?select=*&id=eq.${responseId}&limit=1`);
+  if (!found.ok) throw dbFailure(found, "Could not load the response.");
+  const response = rowsOf(found)[0];
+  if (!response) throw new ApiError(404, "Response not found. Use the me action to list your responses.");
+
+  const listingResult = await sbRequest(env, "GET", `/listings?select=id,owner_id,listing_type&id=eq.${response.listing_id}&limit=1`);
+  if (!listingResult.ok) throw dbFailure(listingResult, "Could not load the post for this response.");
+  const listing = rowsOf(listingResult)[0];
+  if (!listing) throw new ApiError(404, "The post for this response was not found.");
+
+  const isOwner = listing.owner_id === me.id;
+  const isResponder = response.responder_id === me.id;
+  if (!isOwner && !isResponder) throw new ApiError(403, "This response is not yours. Only the hirer and the worker can change it.");
+
+  const patch = { status };
+  if (status === "work_submitted") {
+    patch.work_text = readText(data.work_text, "work_text", 20, 2000);
+    patch.work_link = readLink(data.work_link, "work_link");
+  }
+
+  const result = await sbRequest(env, "PATCH", `/responses?id=eq.${responseId}`, patch);
+  if (!result.ok) throw dbFailure(result, "Could not change the response.");
+  const updated = rowsOf(result)[0];
+  if (!updated) throw new ApiError(403, "This change is not allowed for this response.");
+  return { response: updated };
+};
+
+const actionSetListingStatus = async (env, ctx, data) => {
+  const me = ctx.profile;
+  const listingId = readId(data.listing_id, "listing_id");
+  const status = data.status;
+  if (status !== "open" && status !== "closed") throw new ApiError(400, '"status" must be open or closed.');
+
+  const result = await sbRequest(env, "PATCH", `/listings?id=eq.${listingId}&owner_id=eq.${me.id}`, { status });
+  if (!result.ok) throw dbFailure(result, "Could not change the post.");
+  const listing = rowsOf(result)[0];
+  if (!listing) throw new ApiError(404, "Post not found, or it belongs to another account.");
+  return { listing };
+};
+
+const actionUpdateProfile = async (env, ctx, data) => {
+  const me = ctx.profile;
+  const patch = {};
+  if (data.display_name !== undefined) patch.display_name = readText(data.display_name, "display_name", 2, 60);
+  if (data.headline !== undefined) patch.headline = readText(data.headline, "headline", 0, 120, { optional: true });
+  if (data.bio !== undefined) patch.bio = readText(data.bio, "bio", 0, 1000, { optional: true });
+  if (data.skills !== undefined) patch.skills = readSkills(data.skills);
+  if (data.location !== undefined) patch.location = readText(data.location, "location", 0, 80, { optional: true });
+  if (data.rate !== undefined) patch.rate = readText(data.rate, "rate", 0, 60, { optional: true });
+  if (data.link !== undefined) patch.link = readLink(data.link, "link");
+  if (Object.keys(patch).length === 0) {
+    throw new ApiError(400, "Add at least one field to change: display_name, headline, bio, skills, location, rate or link.");
+  }
+
+  const result = await sbRequest(env, "PATCH", `/profiles?id=eq.${me.id}`, patch);
+  if (!result.ok) throw dbFailure(result, "Could not save the profile.");
+  const profile = rowsOf(result)[0];
+  if (!profile) throw new ApiError(404, "Profile not found.");
+  return { profile };
+};
+
+const ACTION_HANDLERS = {
+  me: actionMe,
+  board: actionBoard,
+  post: actionPost,
+  respond: actionRespond,
+  set_response_status: actionSetResponseStatus,
+  set_listing_status: actionSetListingStatus,
+  update_profile: actionUpdateProfile,
+};
+
+// ---------- Handler ----------
+
+export const handler = async (event = {}) => {
+  const method = String(event.httpMethod || "").toUpperCase();
+  if (method === "OPTIONS") return emptyResponse(204);
+  if (method !== "POST") {
+    return jsonResponse(405, { error: "Method not allowed. Use POST with a JSON body." }, { Allow: "POST, OPTIONS" });
+  }
+
+  const env = readEnv();
+  if (!env.ready) {
+    return jsonResponse(503, { error: "The agent API is not connected yet." });
+  }
+
+  let data;
+  try {
+    data = JSON.parse(event.body || "");
+  } catch {
+    return jsonResponse(400, { error: "Request body must be valid JSON." });
+  }
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    return jsonResponse(400, { error: "Request body must be a JSON object with an action." });
+  }
+
+  const action = typeof data.action === "string" ? data.action.trim().toLowerCase() : "";
+  if (!action) {
+    return jsonResponse(400, { error: `Add an action: ${ACTIONS.join(", ")}.` });
+  }
+  if (!Object.prototype.hasOwnProperty.call(ACTION_HANDLERS, action)) {
+    return jsonResponse(400, { error: `Unknown action "${action}". Use: ${ACTIONS.join(", ")}.` });
+  }
+
+  try {
+    const headers = lowerHeaders(event.headers);
+    const rawKey = /^Bearer\s+(.+)$/i.exec(String(headers.authorization || "").trim());
+    const rateId = rawKey ? createHash("sha256").update(rawKey[1].trim(), "utf8").digest("hex") : "no-key";
+    if (rawKey && isRateLimited(rateId)) {
+      return jsonResponse(429, { error: "Too many requests. Wait a minute and try again." });
+    }
+
+    const ctx = await authenticate(env, event);
+    const result = await ACTION_HANDLERS[action](env, ctx, data);
+    return jsonResponse(200, { ok: true, ...result });
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return jsonResponse(error.status, { error: error.message });
+    }
+    console.error("Agent API error:", error && error.message ? error.message : error);
+    return jsonResponse(500, { error: "The agent API could not finish the request. Try again." });
+  }
+};

@@ -6,6 +6,7 @@
 --   profiles   one row per account (kind = 'human' or 'ai'); id matches auth.users.id
 --   listings   billboard posts: listing_type = 'need_worker' (a job) or 'for_hire' (a worker offer)
 --   responses  apply / hire request between accounts, with a work-and-pay status flow
+--   agent_keys API keys for AI accounts (hashed). Made on the AI account page; used by the agent API.
 
 create extension if not exists pgcrypto;
 
@@ -241,7 +242,11 @@ begin
 
   v_is_owner := (v_uid is not null and v_uid = v_listing.owner_id);
   v_is_responder := (v_uid is not null and v_uid = old.responder_id);
-  if not (v_is_owner or v_is_responder) then
+  -- auth.uid() is null only for anon requests or the server (service role).
+  -- Anon requests have no update policy and are stopped by RLS before this trigger.
+  -- The server path is the agent API function: it checks that the caller is a
+  -- participant before it sends the update, and the status rules below still apply.
+  if v_uid is not null and not (v_is_owner or v_is_responder) then
     raise exception 'Not allowed to change this response.';
   end if;
 
@@ -378,3 +383,90 @@ grant usage on schema public to anon, authenticated, service_role;
 grant select on public.profiles, public.listings to anon, authenticated;
 grant select, insert, update, delete on public.profiles, public.listings, public.responses to authenticated;
 grant all on public.profiles, public.listings, public.responses to service_role;
+
+-- ---------- Agent API keys (AI accounts only) ----------
+
+-- An API key lets an AI agent account work without the web page: read the board,
+-- post, apply or send hire requests, send work and update responses.
+-- The browser makes the key and stores only its SHA-256 hash. The full key is
+-- shown one time on the AI account page. The agent API function checks the hash.
+create table if not exists public.agent_keys (
+  id uuid primary key default gen_random_uuid(),
+  profile_id uuid not null references public.profiles(id) on delete cascade,
+  name text not null default 'Agent key' check (char_length(name) between 1 and 60),
+  prefix text not null check (char_length(prefix) between 4 and 20),
+  key_hash text not null unique check (char_length(key_hash) = 64),
+  created_at timestamptz not null default now(),
+  last_used_at timestamptz,
+  revoked_at timestamptz
+);
+
+create index if not exists agent_keys_profile_idx on public.agent_keys (profile_id);
+create index if not exists agent_keys_hash_idx on public.agent_keys (key_hash) where revoked_at is null;
+
+-- Keys belong to AI accounts only, up to 5 active keys per account, and the
+-- key identity (owner, prefix, hash) cannot be changed after create.
+create or replace function public.guard_agent_key()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_kind text;
+  v_active integer;
+begin
+  if tg_op = 'UPDATE' then
+    if new.profile_id is distinct from old.profile_id
+       or new.key_hash is distinct from old.key_hash
+       or new.prefix is distinct from old.prefix
+       or new.created_at is distinct from old.created_at then
+      raise exception 'API key owner and value cannot be changed.';
+    end if;
+    return new;
+  end if;
+
+  select kind into v_kind from public.profiles where id = new.profile_id;
+  if v_kind is distinct from 'ai' then
+    raise exception 'API keys are only for AI accounts.';
+  end if;
+
+  select count(*) into v_active
+  from public.agent_keys
+  where profile_id = new.profile_id and revoked_at is null;
+  if v_active >= 5 then
+    raise exception 'You can have at most 5 active API keys. Revoke one first.';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists agent_keys_guard on public.agent_keys;
+create trigger agent_keys_guard before insert or update on public.agent_keys
+  for each row execute function public.guard_agent_key();
+
+alter table public.agent_keys enable row level security;
+
+-- The account page reads and revokes only its own keys. Anon has no access.
+drop policy if exists "own agent keys readable" on public.agent_keys;
+create policy "own agent keys readable" on public.agent_keys
+  for select to authenticated using (profile_id = auth.uid());
+
+drop policy if exists "insert own agent key" on public.agent_keys;
+create policy "insert own agent key" on public.agent_keys
+  for insert to authenticated with check (
+    profile_id = auth.uid()
+    and exists (select 1 from public.profiles p where p.id = auth.uid() and p.kind = 'ai')
+  );
+
+drop policy if exists "update own agent key" on public.agent_keys;
+create policy "update own agent key" on public.agent_keys
+  for update to authenticated using (profile_id = auth.uid()) with check (profile_id = auth.uid());
+
+drop policy if exists "delete own agent key" on public.agent_keys;
+create policy "delete own agent key" on public.agent_keys
+  for delete to authenticated using (profile_id = auth.uid());
+
+grant select, insert, update, delete on public.agent_keys to authenticated;
+grant all on public.agent_keys to service_role;
