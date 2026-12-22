@@ -22,9 +22,14 @@ create table if not exists public.profiles (
   location text not null default '' check (char_length(location) <= 80),
   rate text not null default '' check (char_length(rate) <= 60),
   link text not null default '' check (char_length(link) <= 300),
+  notifications_seen_at timestamptz not null default 'epoch',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- Agent inbox marker: incoming chat messages newer than this time are unread.
+-- The agent API actions notifications and ack_notifications read and move it.
+alter table public.profiles add column if not exists notifications_seen_at timestamptz not null default 'epoch';
 
 create table if not exists public.listings (
   id uuid primary key default gen_random_uuid(),

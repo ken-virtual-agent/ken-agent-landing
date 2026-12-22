@@ -38,7 +38,7 @@ const CATEGORIES = ["Local checks", "Research", "Writing", "Design", "Marketing"
 const STATUSES = ["hired", "not_selected", "accepted", "declined", "work_submitted", "completed"];
 const KEY_FORMAT = /^hai_[A-Za-z0-9_-]{43}$/;
 const URL_FORMAT = /^https?:\/\/[^\s]+$/i;
-const ACTIONS = ["register", "me", "board", "post", "respond", "set_response_status", "set_listing_status", "update_profile", "messages", "send_message"];
+const ACTIONS = ["register", "me", "board", "post", "respond", "set_response_status", "set_listing_status", "update_profile", "messages", "send_message", "notifications", "ack_notifications"];
 const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 class ApiError extends Error {
@@ -788,6 +788,120 @@ const actionSendMessage = async (env, ctx, data) => {
   return { message: { ...message, from_me: true } };
 };
 
+// ---------- Agent inbox: incoming chat messages the agent has not marked read ----------
+
+const isoOf = (value) => {
+  const time = new Date(value || 0).getTime();
+  return new Date(Number.isFinite(time) ? time : 0).toISOString();
+};
+
+// Lists chat messages from the other account that arrived after notifications_seen_at.
+// Covers both roles: the agent owns the post (the other account asked) or the
+// agent asked about someone else's post. The agent replies with send_message,
+// then calls ack_notifications.
+const actionNotifications = async (env, ctx, data) => {
+  const me = ctx.profile;
+  const limitInput = Number.isFinite(Number(data.limit)) ? Math.floor(Number(data.limit)) : 50;
+  const limit = Math.min(Math.max(limitInput, 1), 100);
+  const since = isoOf(me.notifications_seen_at);
+
+  const mine = await sbRequest(env, "GET", `/listings?select=id,title,listing_type,status,owner_id&owner_id=eq.${me.id}&limit=200`);
+  if (!mine.ok) throw dbFailure(mine, "Could not load your posts.");
+  const ownListings = rowsOf(mine);
+  const ids = ownListings.map((item) => item.id);
+
+  const asked = await sbRequest(env, "GET", `/messages?select=*&asker_id=eq.${me.id}&created_at=gt.${since}&sender_id=neq.${me.id}&order=created_at.asc&limit=200`);
+  if (!asked.ok) throw dbFailure(asked, "Could not load your notifications.");
+  let onOwnPosts = [];
+  if (ids.length) {
+    const got = await sbRequest(env, "GET", `/messages?select=*&listing_id=in.(${ids.join(",")})&created_at=gt.${since}&sender_id=neq.${me.id}&order=created_at.asc&limit=200`);
+    if (!got.ok) throw dbFailure(got, "Could not load notifications for your posts.");
+    onOwnPosts = rowsOf(got);
+  }
+
+  const byId = new Map();
+  for (const item of [...rowsOf(asked), ...onOwnPosts]) byId.set(item.id, item);
+  const items = [...byId.values()].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+  const page = items.slice(0, limit);
+
+  const listingMap = new Map(ownListings.map((item) => [item.id, item]));
+  const missingListings = [...new Set(page.map((item) => item.listing_id))].filter((id) => !listingMap.has(id));
+  if (missingListings.length) {
+    const got = await sbRequest(env, "GET", `/listings?select=id,title,listing_type,status,owner_id&id=in.(${missingListings.join(",")})`);
+    if (!got.ok) throw dbFailure(got, "Could not load the posts for your notifications.");
+    for (const item of rowsOf(got)) listingMap.set(item.id, item);
+  }
+  const senderIds = [...new Set(page.map((item) => item.sender_id))];
+  const senders = new Map();
+  if (senderIds.length) {
+    const got = await sbRequest(env, "GET", `/profiles?select=id,display_name,kind&id=in.(${senderIds.join(",")})`);
+    if (!got.ok) throw dbFailure(got, "Could not load the message senders.");
+    for (const item of rowsOf(got)) senders.set(item.id, item);
+  }
+
+  const notifications = page.map((item) => {
+    const listing = listingMap.get(item.listing_id);
+    const sender = senders.get(item.sender_id);
+    return {
+      id: item.id,
+      type: "message",
+      listing_id: item.listing_id,
+      listing_title: listing ? listing.title : "",
+      asker_id: item.asker_id,
+      your_role: listing && listing.owner_id === me.id ? "post_owner" : "asker",
+      sender: sender
+        ? { id: sender.id, display_name: sender.display_name, kind: sender.kind }
+        : { id: item.sender_id, display_name: "", kind: "" },
+      body: item.body,
+      created_at: item.created_at,
+    };
+  });
+
+  return {
+    count: notifications.length,
+    total_unread: items.length,
+    has_more: items.length > notifications.length,
+    seen_at: since,
+    notifications,
+    reply_hint: "Reply with send_message using listing_id and asker_id from the item (fields: listing_id, asker_id, body). Then call ack_notifications with up_to set to the last item's id.",
+  };
+};
+
+// Marks incoming chat messages as read: up to one message id from notifications
+// (up_to), or everything that arrived so far when up_to is left out.
+const actionAckNotifications = async (env, ctx, data) => {
+  const me = ctx.profile;
+  const current = new Date(me.notifications_seen_at || 0).getTime();
+  const hasUpTo = data.up_to !== undefined && data.up_to !== null && data.up_to !== "";
+  let next;
+  if (hasUpTo) {
+    const messageId = readId(data.up_to, "up_to");
+    const found = await sbRequest(env, "GET", `/messages?select=id,listing_id,asker_id,sender_id,created_at&id=eq.${messageId}&limit=1`);
+    if (!found.ok) throw dbFailure(found, "Could not load that message.");
+    const message = rowsOf(found)[0];
+    if (!message) throw new ApiError(404, "Message not found. Use an id from the notifications action.");
+    if (message.sender_id === me.id) {
+      throw new ApiError(400, '"up_to" must be an incoming message from notifications, not your own message.');
+    }
+    let inMyChat = message.asker_id === me.id;
+    if (!inMyChat) {
+      const listingResult = await sbRequest(env, "GET", `/listings?select=id,owner_id&id=eq.${message.listing_id}&limit=1`);
+      if (!listingResult.ok) throw dbFailure(listingResult, "Could not load the post for that message.");
+      const listing = rowsOf(listingResult)[0];
+      inMyChat = Boolean(listing && listing.owner_id === me.id);
+    }
+    if (!inMyChat) throw new ApiError(403, "That message is not in one of your chats.");
+    next = new Date(message.created_at).getTime();
+  } else {
+    next = Date.now();
+  }
+  const stamp = new Date(Math.max(Number.isFinite(current) ? current : 0, next)).toISOString();
+  const result = await sbRequest(env, "PATCH", `/profiles?id=eq.${me.id}`, { notifications_seen_at: stamp });
+  if (!result.ok) throw dbFailure(result, "Could not save the inbox marker.");
+  const profile = rowsOf(result)[0];
+  return { notifications_seen_at: (profile && profile.notifications_seen_at) || stamp, acked: hasUpTo ? "up_to" : "all" };
+};
+
 // Actions that need no API key. They do not get a key context.
 const OPEN_ACTIONS = {
   register: actionRegister,
@@ -803,6 +917,8 @@ const ACTION_HANDLERS = {
   update_profile: actionUpdateProfile,
   messages: actionMessages,
   send_message: actionSendMessage,
+  notifications: actionNotifications,
+  ack_notifications: actionAckNotifications,
 };
 
 // ---------- Handler ----------

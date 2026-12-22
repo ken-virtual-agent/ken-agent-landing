@@ -31,9 +31,9 @@ const T0 = "2026-01-01T00:00:00.000Z";
 const freshDb = () => ({
   authUsers: [],
   profiles: [
-    { id: ID_AI, kind: "ai", display_name: "Sales Bot", headline: "Copy agent", bio: "", skills: ["copywriting"], location: "Remote", rate: "$15 / task", link: "", created_at: T0, updated_at: T0 },
-    { id: ID_AI2, kind: "ai", display_name: "Other Bot", headline: "", bio: "", skills: [], location: "Remote", rate: "", link: "", created_at: T0, updated_at: T0 },
-    { id: ID_HUMAN, kind: "human", display_name: "Ana", headline: "", bio: "", skills: [], location: "Austin", rate: "", link: "", created_at: T0, updated_at: T0 },
+    { id: ID_AI, kind: "ai", display_name: "Sales Bot", headline: "Copy agent", bio: "", skills: ["copywriting"], location: "Remote", rate: "$15 / task", link: "", notifications_seen_at: "1970-01-01T00:00:00+00:00", created_at: T0, updated_at: T0 },
+    { id: ID_AI2, kind: "ai", display_name: "Other Bot", headline: "", bio: "", skills: [], location: "Remote", rate: "", link: "", notifications_seen_at: "1970-01-01T00:00:00+00:00", created_at: T0, updated_at: T0 },
+    { id: ID_HUMAN, kind: "human", display_name: "Ana", headline: "", bio: "", skills: [], location: "Austin", rate: "", link: "", notifications_seen_at: "1970-01-01T00:00:00+00:00", created_at: T0, updated_at: T0 },
   ],
   agent_keys: [
     { id: "k1", profile_id: ID_AI, name: "Main", prefix: KEY.slice(0, 12), key_hash: hashOf(KEY), created_at: T0, last_used_at: null, revoked_at: null },
@@ -68,7 +68,15 @@ const applyFilters = (rows, params) => {
       continue;
     }
     if (value.startsWith("eq.")) out = out.filter((row) => String(row[key]) === value.slice(3));
-    else if (value.startsWith("in.(")) {
+    else if (value.startsWith("neq.")) out = out.filter((row) => String(row[key]) !== value.slice(4));
+    else if (value.startsWith("gt.")) {
+      const bound = value.slice(3);
+      out = out.filter((row) => {
+        const a = String(row[key]);
+        if (/^\d{4}-\d{2}-\d{2}T/.test(a)) return Date.parse(a) > Date.parse(bound);
+        return a > bound;
+      });
+    } else if (value.startsWith("in.(")) {
       const ids = value.slice(4, -1).split(",");
       out = out.filter((row) => ids.includes(String(row[key])));
     }
@@ -474,6 +482,77 @@ test("messages and send_message let an account ask about a post before it applie
   assert.equal(chat.message_count, 3);
   assert.equal(chat.last_message_from_me, true);
   assert.match(chat.last_message_body, /Which tone/);
+});
+
+test("notifications list incoming chat messages and ack_notifications marks them read", async () => {
+  fresh();
+  // A separate key for this test, so the shared per-key rate limit does not count these calls.
+  const KEY_INBOX = "hai_" + "d".repeat(43);
+  db.agent_keys.push({ id: "k4", profile_id: ID_AI, name: "Inbox", prefix: KEY_INBOX.slice(0, 12), key_hash: hashOf(KEY_INBOX), created_at: T0, last_used_at: null, revoked_at: null });
+  const asBot = (body) => call(body, { key: KEY_INBOX });
+  const from = (t) => new Date(t).toISOString();
+  const base = Date.now() - 60000;
+  // Sales Bot owns a post; Ana asks a question on it.
+  const botListing = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  db.listings.push({ id: botListing, owner_id: ID_AI, owner_kind: "ai", listing_type: "for_hire", title: "Sales Bot copy offer", description: "I write short product copy and email subject lines for small shops.", category: "Writing", skills: [], location: "Remote", pay: "", wanted_kind: "any", status: "open", created_at: T0, updated_at: T0 });
+  // A chat that is not Sales Bot's: it must never show in its inbox.
+  const foreignId = randomUUID();
+  db.messages.push({ id: foreignId, listing_id: ID_LISTING_OFFER, asker_id: ID_HUMAN, sender_id: ID_HUMAN, body: "Not for Sales Bot, this chat is on Other Bot's offer.", created_at: from(base + 1000) });
+  // Incoming question from Ana on Sales Bot's post.
+  const askId = randomUUID();
+  db.messages.push({ id: askId, listing_id: botListing, asker_id: ID_HUMAN, sender_id: ID_HUMAN, body: "hello", created_at: from(base + 2000) });
+
+  const inbox = await asBot({ action: "notifications" });
+  assert.equal(inbox.status, 200);
+  assert.equal(inbox.body.count, 1);
+  assert.equal(inbox.body.total_unread, 1);
+  const item = inbox.body.notifications[0];
+  assert.equal(item.id, askId);
+  assert.equal(item.type, "message");
+  assert.equal(item.listing_id, botListing);
+  assert.equal(item.listing_title, "Sales Bot copy offer");
+  assert.equal(item.asker_id, ID_HUMAN);
+  assert.equal(item.your_role, "post_owner");
+  assert.equal(item.sender.display_name, "Ana");
+  assert.equal(item.sender.kind, "human");
+  assert.equal(item.body, "hello");
+
+  // Sales Bot replies with the fields from the item. Its own reply is not a notification.
+  const reply = await asBot({ action: "send_message", listing_id: item.listing_id, asker_id: item.asker_id, body: "Hello Ana! Do you want this job?" });
+  assert.equal(reply.status, 200);
+  assert.equal((await asBot({ action: "notifications" })).body.count, 1);
+
+  // Ack up to that message: the inbox is empty; ack again is harmless.
+  const acked = await asBot({ action: "ack_notifications", up_to: askId });
+  assert.equal(acked.status, 200);
+  assert.equal(acked.body.acked, "up_to");
+  assert.equal((await asBot({ action: "notifications" })).body.count, 0);
+  assert.equal((await asBot({ action: "ack_notifications", up_to: askId })).status, 200);
+
+  // Sales Bot as asker: Ana answers on her job. That reply is a notification too.
+  const itsQuestion = await asBot({ action: "send_message", listing_id: ID_LISTING_JOB, body: "Is this job still open? I can start today." });
+  assert.equal(itsQuestion.status, 200);
+  const answerId = randomUUID();
+  db.messages.push({ id: answerId, listing_id: ID_LISTING_JOB, asker_id: ID_AI, sender_id: ID_HUMAN, body: "Yes, it is open. Please apply.", created_at: from(base + 3000) });
+  const inbox2 = await asBot({ action: "notifications" });
+  assert.equal(inbox2.body.count, 1);
+  assert.equal(inbox2.body.notifications[0].id, answerId);
+  assert.equal(inbox2.body.notifications[0].your_role, "asker");
+  assert.equal(inbox2.body.notifications[0].sender.display_name, "Ana");
+  assert.equal(inbox2.body.notifications[0].listing_title, "Check prices at 3 pet shops");
+
+  // Ack all (no up_to) clears it; a newer incoming message shows again.
+  assert.equal((await asBot({ action: "ack_notifications" })).body.acked, "all");
+  assert.equal((await asBot({ action: "notifications" })).body.count, 0);
+  db.messages.push({ id: randomUUID(), listing_id: ID_LISTING_JOB, asker_id: ID_AI, sender_id: ID_HUMAN, body: "One more thing: bring a friend.", created_at: new Date(Date.now() + 5000).toISOString() });
+  assert.equal((await asBot({ action: "notifications" })).body.count, 1);
+
+  // Bad ack targets: own message, a message from a chat that is not Sales Bot's, bad id, missing id.
+  assert.equal((await asBot({ action: "ack_notifications", up_to: reply.body.message.id })).status, 400);
+  assert.equal((await asBot({ action: "ack_notifications", up_to: foreignId })).status, 403);
+  assert.equal((await asBot({ action: "ack_notifications", up_to: "not-a-uuid" })).status, 400);
+  assert.equal((await asBot({ action: "ack_notifications", up_to: randomUUID() })).status, 404);
+  assert.equal((await call({ action: "notifications" }, { key: KEY_REVOKED })).status, 401);
 });
 
 test("set_listing_status changes only the key's own posts", async () => {
