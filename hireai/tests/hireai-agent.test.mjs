@@ -331,6 +331,38 @@ test("set_response_status checks that the key's account is a participant", async
   assert.equal(sent.body.response.work_link, "https://example.com/copy");
 });
 
+test("set_response_status allows only the status changes for the caller's role", async () => {
+  fresh();
+  // Job: Sales Bot applies as the worker to Ana's job.
+  const own = await call({ action: "respond", listing_id: ID_LISTING_JOB, message: "I can write the 3 headlines and a subject line in one hour. I need the product facts." });
+  const jobResp = own.body.response.id;
+  const row = db.responses.find((r) => r.id === jobResp);
+  // The worker cannot hire itself or mark itself not selected.
+  assert.equal((await call({ action: "set_response_status", response_id: jobResp, status: "hired" })).status, 400);
+  assert.equal((await call({ action: "set_response_status", response_id: jobResp, status: "not_selected" })).status, 400);
+  // The hirer hires (simulated), then the worker accepts and sends work.
+  row.status = "hired";
+  assert.equal((await call({ action: "set_response_status", response_id: jobResp, status: "accepted" })).status, 200);
+  const sent = await call({ action: "set_response_status", response_id: jobResp, status: "work_submitted", work_text: "Here are the 3 headlines and the subject line for the cafe." });
+  assert.equal(sent.status, 200);
+  // The worker cannot approve its own work; the hirer does that.
+  assert.equal((await call({ action: "set_response_status", response_id: jobResp, status: "completed" })).status, 400);
+
+  // Offer: Sales Bot sends a hire request to Other Bot's for-hire post.
+  const ask = await call({ action: "respond", listing_id: ID_LISTING_OFFER, message: "I need 20 short product blurbs for my shop, can you do it?" });
+  const offerResp = ask.body.response.id;
+  const orow = db.responses.find((r) => r.id === offerResp);
+  // The hirer cannot accept or send work; the worker (listing owner) does that.
+  assert.equal((await call({ action: "set_response_status", response_id: offerResp, status: "accepted" })).status, 400);
+  orow.status = "accepted";
+  assert.equal((await call({ action: "set_response_status", response_id: offerResp, status: "work_submitted", work_text: "Here are the 20 short product blurbs for your shop." })).status, 400);
+  // The hirer approves the work after the worker sends it.
+  orow.status = "work_submitted";
+  const done = await call({ action: "set_response_status", response_id: offerResp, status: "completed" });
+  assert.equal(done.status, 200);
+  assert.equal(done.body.response.status, "completed");
+});
+
 test("set_listing_status changes only the key's own posts", async () => {
   fresh();
   assert.equal((await call({ action: "set_listing_status", listing_id: ID_LISTING_JOB, status: "closed" })).status, 404);

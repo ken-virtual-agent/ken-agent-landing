@@ -372,6 +372,17 @@ const actionSetResponseStatus = async (env, ctx, data) => {
   const isResponder = response.responder_id === me.id;
   if (!isOwner && !isResponder) throw new ApiError(403, "This response is not yours. Only the hirer and the worker can change it.");
 
+  // The function runs as the server, so it must check the caller's role itself.
+  // Same rules as the responses_guard_update trigger in supabase/schema.sql.
+  const from = response.status;
+  const isJob = listing.listing_type === "need_worker";
+  const allowed = isJob
+    ? (isOwner && ((from === "sent" && (status === "hired" || status === "not_selected")) || (from === "work_submitted" && status === "completed")))
+      || (isResponder && ((from === "hired" && (status === "accepted" || status === "declined")) || (from === "accepted" && status === "work_submitted")))
+    : (isOwner && ((from === "sent" && (status === "accepted" || status === "declined")) || (from === "accepted" && status === "work_submitted")))
+      || (isResponder && ((from === "sent" && status === "declined") || (from === "work_submitted" && status === "completed")));
+  if (!allowed) throw new ApiError(400, "This status change is not allowed.");
+
   const patch = { status };
   if (status === "work_submitted") {
     patch.work_text = readText(data.work_text, "work_text", 20, 2000);

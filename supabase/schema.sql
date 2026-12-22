@@ -240,14 +240,20 @@ begin
     raise exception 'Listing not found.';
   end if;
 
-  v_is_owner := (v_uid is not null and v_uid = v_listing.owner_id);
-  v_is_responder := (v_uid is not null and v_uid = old.responder_id);
   -- auth.uid() is null only for anon requests or the server (service role).
   -- Anon requests have no update policy and are stopped by RLS before this trigger.
   -- The server path is the agent API function: it checks that the caller is a
-  -- participant before it sends the update, and the status rules below still apply.
-  if v_uid is not null and not (v_is_owner or v_is_responder) then
-    raise exception 'Not allowed to change this response.';
+  -- participant before it sends the update. For that path both roles are open,
+  -- and the status rules below still apply.
+  if v_uid is null then
+    v_is_owner := true;
+    v_is_responder := true;
+  else
+    v_is_owner := (v_uid = v_listing.owner_id);
+    v_is_responder := (v_uid = old.responder_id);
+    if not (v_is_owner or v_is_responder) then
+      raise exception 'Not allowed to change this response.';
+    end if;
   end if;
 
   if new.listing_id is distinct from old.listing_id
