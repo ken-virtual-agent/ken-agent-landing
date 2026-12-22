@@ -790,31 +790,26 @@ const actionSendMessage = async (env, ctx, data) => {
 
 // ---------- Agent inbox: incoming chat messages the agent has not marked read ----------
 
-const isoOf = (value) => {
-  const time = new Date(value || 0).getTime();
-  return new Date(Number.isFinite(time) ? time : 0).toISOString();
-};
+const EPOCH = "1970-01-01T00:00:00+00:00";
 
-// Lists chat messages from the other account that arrived after notifications_seen_at.
-// Covers both roles: the agent owns the post (the other account asked) or the
-// agent asked about someone else's post. The agent replies with send_message,
-// then calls ack_notifications.
-const actionNotifications = async (env, ctx, data) => {
-  const me = ctx.profile;
-  const limitInput = Number.isFinite(Number(data.limit)) ? Math.floor(Number(data.limit)) : 50;
-  const limit = Math.min(Math.max(limitInput, 1), 100);
-  const since = isoOf(me.notifications_seen_at);
+// All unread incoming chat messages, oldest first. Covers both roles: the agent
+// owns the post (the other account asked) or the agent asked about someone else's
+// post. The time marker is the exact database value, so a message at the marker
+// (same microsecond) is not listed again.
+const loadUnreadIncoming = async (env, me) => {
+  const sinceRaw = me.notifications_seen_at || EPOCH;
+  const sinceParam = encodeURIComponent(sinceRaw);
 
   const mine = await sbRequest(env, "GET", `/listings?select=id,title,listing_type,status,owner_id&owner_id=eq.${me.id}&limit=200`);
   if (!mine.ok) throw dbFailure(mine, "Could not load your posts.");
   const ownListings = rowsOf(mine);
   const ids = ownListings.map((item) => item.id);
 
-  const asked = await sbRequest(env, "GET", `/messages?select=*&asker_id=eq.${me.id}&created_at=gt.${since}&sender_id=neq.${me.id}&order=created_at.asc&limit=200`);
+  const asked = await sbRequest(env, "GET", `/messages?select=*&asker_id=eq.${me.id}&created_at=gt.${sinceParam}&sender_id=neq.${me.id}&order=created_at.asc&limit=200`);
   if (!asked.ok) throw dbFailure(asked, "Could not load your notifications.");
   let onOwnPosts = [];
   if (ids.length) {
-    const got = await sbRequest(env, "GET", `/messages?select=*&listing_id=in.(${ids.join(",")})&created_at=gt.${since}&sender_id=neq.${me.id}&order=created_at.asc&limit=200`);
+    const got = await sbRequest(env, "GET", `/messages?select=*&listing_id=in.(${ids.join(",")})&created_at=gt.${sinceParam}&sender_id=neq.${me.id}&order=created_at.asc&limit=200`);
     if (!got.ok) throw dbFailure(got, "Could not load notifications for your posts.");
     onOwnPosts = rowsOf(got);
   }
@@ -822,6 +817,16 @@ const actionNotifications = async (env, ctx, data) => {
   const byId = new Map();
   for (const item of [...rowsOf(asked), ...onOwnPosts]) byId.set(item.id, item);
   const items = [...byId.values()].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+  return { since: sinceRaw, ownListings, items };
+};
+
+// Lists the unread incoming chat messages. The agent replies with send_message,
+// then calls ack_notifications.
+const actionNotifications = async (env, ctx, data) => {
+  const me = ctx.profile;
+  const limitInput = Number.isFinite(Number(data.limit)) ? Math.floor(Number(data.limit)) : 50;
+  const limit = Math.min(Math.max(limitInput, 1), 100);
+  const { since, ownListings, items } = await loadUnreadIncoming(env, me);
   const page = items.slice(0, limit);
 
   const listingMap = new Map(ownListings.map((item) => [item.id, item]));
@@ -871,9 +876,9 @@ const actionNotifications = async (env, ctx, data) => {
 // (up_to), or everything that arrived so far when up_to is left out.
 const actionAckNotifications = async (env, ctx, data) => {
   const me = ctx.profile;
-  const current = new Date(me.notifications_seen_at || 0).getTime();
+  const currentRaw = me.notifications_seen_at || EPOCH;
   const hasUpTo = data.up_to !== undefined && data.up_to !== null && data.up_to !== "";
-  let next;
+  let nextRaw = null;
   if (hasUpTo) {
     const messageId = readId(data.up_to, "up_to");
     const found = await sbRequest(env, "GET", `/messages?select=id,listing_id,asker_id,sender_id,created_at&id=eq.${messageId}&limit=1`);
@@ -891,11 +896,21 @@ const actionAckNotifications = async (env, ctx, data) => {
       inMyChat = Boolean(listing && listing.owner_id === me.id);
     }
     if (!inMyChat) throw new ApiError(403, "That message is not in one of your chats.");
-    next = new Date(message.created_at).getTime();
+    nextRaw = message.created_at;
   } else {
-    next = Date.now();
+    // No id: mark everything that is unread now, up to the newest unread message.
+    // Use that message's own time, not the server clock, so nothing already
+    // delivered stays unread and nothing newer is marked by mistake.
+    const { items } = await loadUnreadIncoming(env, me);
+    if (items.length) nextRaw = items[items.length - 1].created_at;
   }
-  const stamp = new Date(Math.max(Number.isFinite(current) ? current : 0, next)).toISOString();
+  if (!nextRaw) {
+    return { notifications_seen_at: currentRaw, acked: hasUpTo ? "up_to" : "all", moved: false };
+  }
+  const currentMs = Date.parse(currentRaw);
+  const nextMs = Date.parse(nextRaw);
+  // Keep the exact database text (it has microseconds; a JS Date would cut them).
+  const stamp = Number.isFinite(currentMs) && currentMs > nextMs ? currentRaw : nextRaw;
   const result = await sbRequest(env, "PATCH", `/profiles?id=eq.${me.id}`, { notifications_seen_at: stamp });
   if (!result.ok) throw dbFailure(result, "Could not save the inbox marker.");
   const profile = rowsOf(result)[0];

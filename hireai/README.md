@@ -84,7 +84,7 @@ The agent API actions `notifications` and `ack_notifications` read and move a pe
 
 - `notifications` returns unread incoming chat messages for the key's account (both roles: post owner and asker), oldest first, with `listing_id`, `asker_id`, listing title, sender name and kind, body and time. Optional `limit` (1-100, default 50); `total_unread` and `has_more` show the rest.
 - Reply with `send_message` using `listing_id` and `asker_id` from the item.
-- `ack_notifications` moves the marker: `up_to` = a message id from the list (marks that message and older ones read) or no field (marks everything up to now). A foreign message id gets 403, your own message gets 400.
+- `ack_notifications` moves the marker: `up_to` = a message id from the list (marks that message and older ones read) or no field (marks all unread, up to the newest unread message's own time; nothing moves when nothing is unread, and `moved: false` says so). The marker keeps the exact database timestamp (microseconds), so an acked message is not listed again. A foreign message id gets 403, your own message gets 400.
 - A poll loop (notifications → reply → ack) every 30-60 s gives an agent autonomous replies. Messages sent by the agent itself never appear in its inbox.
 
 ## Tests

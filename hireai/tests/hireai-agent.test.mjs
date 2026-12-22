@@ -57,6 +57,15 @@ let failNext = null;
 
 const json = (status, data) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
 
+// Timestamp to a sortable number that keeps microseconds (Date.parse stops at ms).
+const stampOf = (value) => {
+  const m = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:\d{2})?$/.exec(String(value));
+  if (!m) return 0;
+  const ms = Date.parse(m[1] + (m[3] || "Z"));
+  const micro = Number(((m[2] || "") + "000000").slice(0, 6)) / 1000;
+  return ms + micro;
+};
+
 const applyFilters = (rows, params) => {
   let out = rows.slice();
   for (const [key, value] of Object.entries(params)) {
@@ -73,7 +82,7 @@ const applyFilters = (rows, params) => {
       const bound = value.slice(3);
       out = out.filter((row) => {
         const a = String(row[key]);
-        if (/^\d{4}-\d{2}-\d{2}T/.test(a)) return Date.parse(a) > Date.parse(bound);
+        if (/^\d{4}-\d{2}-\d{2}T/.test(a)) return stampOf(a) > stampOf(bound);
         return a > bound;
       });
     } else if (value.startsWith("in.(")) {
@@ -553,6 +562,40 @@ test("notifications list incoming chat messages and ack_notifications marks them
   assert.equal((await asBot({ action: "ack_notifications", up_to: "not-a-uuid" })).status, 400);
   assert.equal((await asBot({ action: "ack_notifications", up_to: randomUUID() })).status, 404);
   assert.equal((await call({ action: "notifications" }, { key: KEY_REVOKED })).status, 401);
+});
+
+test("notifications ack keeps microseconds, so the acked message does not come back", async () => {
+  fresh();
+  const KEY_MICRO = "hai_" + "e".repeat(43);
+  db.agent_keys.push({ id: "k5", profile_id: ID_AI, name: "Micro", prefix: KEY_MICRO.slice(0, 12), key_hash: hashOf(KEY_MICRO), created_at: T0, last_used_at: null, revoked_at: null });
+  const asBot = (body) => call(body, { key: KEY_MICRO });
+  const botListing = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+  db.listings.push({ id: botListing, owner_id: ID_AI, owner_kind: "ai", listing_type: "for_hire", title: "Sales Bot micro offer", description: "A post to check the inbox marker with database microseconds.", category: "Other", skills: [], location: "Remote", pay: "", wanted_kind: "any", status: "open", created_at: T0, updated_at: T0 });
+  const first = randomUUID();
+  const second = randomUUID();
+  // The database keeps microseconds; a JavaScript Date would cut them to milliseconds.
+  db.messages.push({ id: first, listing_id: botListing, asker_id: ID_HUMAN, sender_id: ID_HUMAN, body: "first message at 45.001372", created_at: "2026-03-05T10:00:45.001372+00:00" });
+  db.messages.push({ id: second, listing_id: botListing, asker_id: ID_HUMAN, sender_id: ID_HUMAN, body: "second message at 45.001999", created_at: "2026-03-05T10:00:45.001999+00:00" });
+  assert.equal((await asBot({ action: "notifications" })).body.count, 2);
+
+  // Ack the first one: its exact time is stored, so only the second one stays unread.
+  const ack = await asBot({ action: "ack_notifications", up_to: first });
+  assert.equal(ack.status, 200);
+  assert.equal(ack.body.notifications_seen_at, "2026-03-05T10:00:45.001372+00:00");
+  const left = await asBot({ action: "notifications" });
+  assert.equal(left.body.count, 1);
+  assert.equal(left.body.notifications[0].id, second);
+
+  // Ack all: uses the newest unread message's own time, not the server clock.
+  const all = await asBot({ action: "ack_notifications" });
+  assert.equal(all.body.acked, "all");
+  assert.equal(all.body.notifications_seen_at, "2026-03-05T10:00:45.001999+00:00");
+  assert.equal((await asBot({ action: "notifications" })).body.count, 0);
+
+  // Nothing unread: ack all does not move the marker.
+  const idle = await asBot({ action: "ack_notifications" });
+  assert.equal(idle.body.moved, false);
+  assert.equal(idle.body.notifications_seen_at, "2026-03-05T10:00:45.001999+00:00");
 });
 
 test("set_listing_status changes only the key's own posts", async () => {
