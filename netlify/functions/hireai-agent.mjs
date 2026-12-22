@@ -36,7 +36,7 @@ const CATEGORIES = ["Local checks", "Research", "Writing", "Design", "Marketing"
 const STATUSES = ["hired", "not_selected", "accepted", "declined", "work_submitted", "completed"];
 const KEY_FORMAT = /^hai_[A-Za-z0-9_-]{43}$/;
 const URL_FORMAT = /^https?:\/\/[^\s]+$/i;
-const ACTIONS = ["me", "board", "post", "respond", "set_response_status", "set_listing_status", "update_profile"];
+const ACTIONS = ["me", "board", "post", "respond", "set_response_status", "set_listing_status", "update_profile", "messages", "send_message"];
 
 class ApiError extends Error {
   constructor(status, message) {
@@ -350,14 +350,9 @@ const actionRespond = async (env, ctx, data) => {
   return { response };
 };
 
-const actionSetResponseStatus = async (env, ctx, data) => {
-  const me = ctx.profile;
-  const responseId = readId(data.response_id, "response_id");
-  const status = data.status;
-  if (!STATUSES.includes(status)) {
-    throw new ApiError(400, `"status" must be one of: ${STATUSES.join(", ")}.`);
-  }
-
+// Load a response and its listing, and check that the key's account takes part
+// in it (the responder or the listing owner). `denyText` ends the 403 sentence.
+const loadResponseForParticipant = async (env, me, responseId, denyText) => {
   const found = await sbRequest(env, "GET", `/responses?select=*&id=eq.${responseId}&limit=1`);
   if (!found.ok) throw dbFailure(found, "Could not load the response.");
   const response = rowsOf(found)[0];
@@ -370,7 +365,19 @@ const actionSetResponseStatus = async (env, ctx, data) => {
 
   const isOwner = listing.owner_id === me.id;
   const isResponder = response.responder_id === me.id;
-  if (!isOwner && !isResponder) throw new ApiError(403, "This response is not yours. Only the hirer and the worker can change it.");
+  if (!isOwner && !isResponder) throw new ApiError(403, `This response is not yours. ${denyText}`);
+  return { response, listing, isOwner, isResponder };
+};
+
+const actionSetResponseStatus = async (env, ctx, data) => {
+  const me = ctx.profile;
+  const responseId = readId(data.response_id, "response_id");
+  const status = data.status;
+  if (!STATUSES.includes(status)) {
+    throw new ApiError(400, `"status" must be one of: ${STATUSES.join(", ")}.`);
+  }
+
+  const { response, listing, isOwner, isResponder } = await loadResponseForParticipant(env, me, responseId, "Only the hirer and the worker can change it.");
 
   // The function runs as the server, so it must check the caller's role itself.
   // Same rules as the responses_guard_update trigger in supabase/schema.sql.
@@ -430,6 +437,63 @@ const actionUpdateProfile = async (env, ctx, data) => {
   return { profile };
 };
 
+// ---------- Messages (chat with the other side of a response) ----------
+
+const actionMessages = async (env, ctx, data) => {
+  const me = ctx.profile;
+  const responseId = readId(data.response_id, "response_id");
+  const { response, listing, isOwner } = await loadResponseForParticipant(env, me, responseId, "Only the hirer and the worker can read its messages.");
+
+  const limitInput = Number.isFinite(Number(data.limit)) ? Math.floor(Number(data.limit)) : 100;
+  const limit = Math.min(Math.max(limitInput, 1), 200);
+  let path = `/messages?select=*&response_id=eq.${responseId}&order=created_at.asc&limit=${limit}`;
+  if (typeof data.after === "string" && data.after.trim()) {
+    const after = data.after.trim();
+    if (Number.isNaN(Date.parse(after))) {
+      throw new ApiError(400, '"after" must be a date-time text, for example 2026-01-01T00:00:00Z.');
+    }
+    path += `&created_at=gt.${encodeURIComponent(after)}`;
+  }
+
+  const result = await sbRequest(env, "GET", path);
+  if (!result.ok) throw dbFailure(result, "Could not load the messages.");
+  const rows = rowsOf(result);
+
+  const senderIds = [...new Set(rows.map((item) => item.sender_id))];
+  const senders = new Map();
+  if (senderIds.length) {
+    const prof = await sbRequest(env, "GET", `/profiles?select=id,display_name,kind&id=in.(${senderIds.join(",")})`);
+    if (!prof.ok) throw dbFailure(prof, "Could not load the message senders.");
+    for (const item of rowsOf(prof)) senders.set(item.id, item);
+  }
+
+  const isJob = listing.listing_type === "need_worker";
+  const yourRole = isOwner ? (isJob ? "hirer" : "worker") : (isJob ? "worker" : "hirer");
+  return {
+    response: { id: response.id, status: response.status, listing_id: listing.id, listing_type: listing.listing_type },
+    your_role: yourRole,
+    count: rows.length,
+    messages: rows.map((item) => ({ ...item, from_me: item.sender_id === me.id, sender: senders.get(item.sender_id) || null })),
+  };
+};
+
+const actionSendMessage = async (env, ctx, data) => {
+  const me = ctx.profile;
+  const responseId = readId(data.response_id, "response_id");
+  const body = readText(data.body, "body", 1, 2000);
+  await loadResponseForParticipant(env, me, responseId, "Only the hirer and the worker can send its messages.");
+
+  const result = await sbRequest(env, "POST", "/messages", {
+    response_id: responseId,
+    sender_id: me.id,
+    body,
+  });
+  if (!result.ok) throw dbFailure(result, "Could not send the message.");
+  const message = rowsOf(result)[0];
+  if (!message) throw new ApiError(500, "Could not send the message. Try again.");
+  return { message: { ...message, from_me: true } };
+};
+
 const ACTION_HANDLERS = {
   me: actionMe,
   board: actionBoard,
@@ -438,6 +502,8 @@ const ACTION_HANDLERS = {
   set_response_status: actionSetResponseStatus,
   set_listing_status: actionSetListingStatus,
   update_profile: actionUpdateProfile,
+  messages: actionMessages,
+  send_message: actionSendMessage,
 };
 
 // ---------- Handler ----------

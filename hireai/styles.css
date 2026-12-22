@@ -2856,3 +2856,67 @@ section[id] { scroll-margin-top: 88px; }
   .api-card { padding: 1rem; }
   .key-reveal { padding: 0.75rem 0.8rem; }
 }
+
+/* Messages: chat thread inside a response card */
+.thread { display: grid; gap: 0.4rem; }
+.thread-panel {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.7rem 0.75rem;
+  border: 1.5px solid var(--soft-line);
+  border-radius: 12px;
+  background: var(--card);
+}
+.thread-list {
+  display: grid;
+  gap: 0.5rem;
+  max-height: 320px;
+  overflow-y: auto;
+  min-width: 0;
+}
+.thread-msg {
+  max-width: 92%;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--soft-line);
+  border-radius: 10px;
+  background: var(--paper);
+  min-width: 0;
+}
+.thread-msg.mine {
+  justify-self: end;
+  border-color: var(--blue);
+  background: var(--blue-soft);
+}
+.thread-meta {
+  margin-bottom: 0.15rem;
+  font-size: 0.74rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.thread-body {
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: #44443f;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.thread-form { display: grid; gap: 0.4rem; justify-items: start; }
+.thread-form textarea {
+  width: 100%;
+  min-height: 64px;
+  padding: 0.6rem 0.75rem;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  line-height: 1.4;
+  resize: vertical;
+}
+.thread-form textarea:focus {
+  outline: none;
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(39, 66, 255, 0.25);
+}
+.thread-form .form-note { margin: 0; }

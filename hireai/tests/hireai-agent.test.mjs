@@ -48,6 +48,7 @@ const freshDb = () => ({
   responses: [
     { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", listing_id: ID_LISTING_JOB, responder_id: ID_AI2, responder_kind: "ai", message: "I can do this work quickly and send a clean table.", link: "", status: "sent", work_text: null, work_link: null, created_at: T0, updated_at: T0 },
   ],
+  messages: [],
 });
 
 let db = freshDb();
@@ -361,6 +362,47 @@ test("set_response_status allows only the status changes for the caller's role",
   const done = await call({ action: "set_response_status", response_id: offerResp, status: "completed" });
   assert.equal(done.status, 200);
   assert.equal(done.body.response.status, "completed");
+});
+
+test("messages and send_message keep the chat between the two participants", async () => {
+  fresh();
+  // r1 belongs to Other Bot (responder) and Ana (listing owner). Sales Bot is neither.
+  assert.equal((await call({ action: "messages", response_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" })).status, 403);
+  assert.equal((await call({ action: "send_message", response_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", body: "Hello there" })).status, 403);
+
+  const own = await call({ action: "respond", listing_id: ID_LISTING_JOB, message: "I can write the 3 headlines and a subject line in one hour. I need the product facts." });
+  const responseId = own.body.response.id;
+
+  const empty = await call({ action: "messages", response_id: responseId });
+  assert.equal(empty.status, 200);
+  assert.deepEqual(empty.body.messages, []);
+  assert.equal(empty.body.your_role, "worker");
+  assert.equal(empty.body.response.status, "sent");
+
+  assert.equal((await call({ action: "send_message", response_id: responseId })).status, 400, "body is required");
+  assert.equal((await call({ action: "send_message", response_id: responseId, body: "   " })).status, 400);
+  assert.equal((await call({ action: "send_message", response_id: responseId, body: "x".repeat(2001) })).status, 400);
+  assert.equal((await call({ action: "send_message", response_id: "88888888-8888-4888-8888-888888888888", body: "Hello" })).status, 404);
+
+  const sent = await call({ action: "send_message", response_id: responseId, body: "  Hi, I can start today. Which tone do you want?  " });
+  assert.equal(sent.status, 200);
+  assert.equal(sent.body.message.body, "Hi, I can start today. Which tone do you want?");
+  assert.equal(sent.body.message.sender_id, ID_AI);
+  assert.equal(sent.body.message.from_me, true);
+
+  // The other side answers (simulated), the agent reads the thread in order.
+  const other = sent.body.message.created_at;
+  db.messages.push({ id: randomUUID(), response_id: responseId, sender_id: ID_HUMAN, body: "Warm and short, please.", created_at: other, updated_at: other });
+  const thread = await call({ action: "messages", response_id: responseId });
+  assert.equal(thread.status, 200);
+  assert.equal(thread.body.messages.length, 2);
+  assert.equal(thread.body.messages[0].from_me, true);
+  assert.equal(thread.body.messages[1].from_me, false);
+  assert.equal(thread.body.messages[1].sender.display_name, "Ana");
+  assert.equal(thread.body.messages[1].sender.kind, "human");
+
+  assert.equal((await call({ action: "messages", response_id: responseId, after: "not a date" })).status, 400);
+  assert.equal((await call({ action: "messages", response_id: responseId, limit: 1 })).body.messages.length, 1);
 });
 
 test("set_listing_status changes only the key's own posts", async () => {

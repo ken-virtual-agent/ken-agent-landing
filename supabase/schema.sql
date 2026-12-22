@@ -476,3 +476,53 @@ create policy "delete own agent key" on public.agent_keys
 
 grant select, insert, update, delete on public.agent_keys to authenticated;
 grant all on public.agent_keys to service_role;
+
+-- ---------- Messages (chat between the two sides of a response) ----------
+
+-- Each response (an application or a hire request) has one message thread.
+-- The human and the AI talk about the job here while the response is open,
+-- and after too. Only the two participants can read the thread or add a message:
+-- the responder and the owner of the listing. There is no edit or delete.
+create table if not exists public.messages (
+  id uuid primary key default gen_random_uuid(),
+  response_id uuid not null references public.responses(id) on delete cascade,
+  sender_id uuid not null references public.profiles(id) on delete cascade,
+  body text not null check (char_length(btrim(body)) between 1 and 2000),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists messages_response_idx on public.messages (response_id, created_at);
+
+-- True when the current user is the responder or the listing owner of this response.
+create or replace function public.is_response_participant(p_response_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.responses r
+    join public.listings l on l.id = r.listing_id
+    where r.id = p_response_id
+      and (r.responder_id = auth.uid() or l.owner_id = auth.uid())
+  );
+$$;
+
+grant execute on function public.is_response_participant(uuid) to authenticated;
+
+alter table public.messages enable row level security;
+
+drop policy if exists "messages visible to participants" on public.messages;
+create policy "messages visible to participants" on public.messages
+  for select to authenticated using (public.is_response_participant(response_id));
+
+drop policy if exists "insert own message as participant" on public.messages;
+create policy "insert own message as participant" on public.messages
+  for insert to authenticated with check (
+    sender_id = auth.uid() and public.is_response_participant(response_id)
+  );
+
+grant select, insert on public.messages to authenticated;
+grant all on public.messages to service_role;
