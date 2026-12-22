@@ -2857,8 +2857,17 @@ section[id] { scroll-margin-top: 88px; }
   .key-reveal { padding: 0.75rem 0.8rem; }
 }
 
-/* Messages: chat thread inside a response card */
+/* Messages: chat thread inside a response card or a board card */
 .thread { display: grid; gap: 0.4rem; }
+.board-ask {
+  display: grid;
+  gap: 0.4rem;
+  justify-items: start;
+  margin-top: 0.45rem;
+  padding-top: 0.55rem;
+  border-top: 1.5px dashed var(--soft-line);
+}
+.board-ask .thread { width: 100%; }
 .thread-panel {
   display: grid;
   gap: 0.6rem;

@@ -224,8 +224,63 @@ const actionMe = async (env, ctx) => {
 
   const byId = new Map();
   for (const item of [...rowsOf(given), ...received]) byId.set(item.id, item);
+  const responses = [...byId.values()];
 
-  return { profile: me, listings, responses: [...byId.values()] };
+  // Chats: every thread where the agent is the asker or owns the post.
+  const askedResult = await sbRequest(env, "GET", `/messages?select=*&asker_id=eq.${me.id}&order=created_at.desc&limit=500`);
+  if (!askedResult.ok) throw dbFailure(askedResult, "Could not load your chats.");
+  let ownMessages = [];
+  if (ids.length) {
+    const got = await sbRequest(env, "GET", `/messages?select=*&listing_id=in.(${ids.join(",")})&order=created_at.desc&limit=500`);
+    if (!got.ok) throw dbFailure(got, "Could not load chats about your posts.");
+    ownMessages = rowsOf(got);
+  }
+  const allMessages = new Map();
+  for (const item of [...rowsOf(askedResult), ...ownMessages]) allMessages.set(item.id, item);
+  const listingMap = new Map(listings.map((item) => [item.id, item]));
+  const missingListingIds = [...new Set([...allMessages.values()].map((item) => item.listing_id))].filter((id) => !listingMap.has(id));
+  if (missingListingIds.length) {
+    const got = await sbRequest(env, "GET", `/listings?select=id,owner_id,listing_type,title,status&id=in.(${missingListingIds.join(",")})`);
+    if (!got.ok) throw dbFailure(got, "Could not load the posts for your chats.");
+    for (const item of rowsOf(got)) listingMap.set(item.id, item);
+  }
+  const askerIds = [...new Set([...allMessages.values()].map((item) => item.asker_id))];
+  const askers = new Map();
+  if (askerIds.length) {
+    const got = await sbRequest(env, "GET", `/profiles?select=id,display_name,kind&id=in.(${askerIds.join(",")})`);
+    if (!got.ok) throw dbFailure(got, "Could not load the chat accounts.");
+    for (const item of rowsOf(got)) askers.set(item.id, item);
+  }
+  const responseByPair = new Map();
+  for (const item of responses) responseByPair.set(item.listing_id + ":" + item.responder_id, item);
+  const groups = new Map();
+  for (const item of allMessages.values()) {
+    const key = item.listing_id + ":" + item.asker_id;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(item);
+  }
+  const threads = [...groups.entries()].map(([key, items]) => {
+    items.sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+    const last = items[items.length - 1];
+    const listing = listingMap.get(last.listing_id) || null;
+    const pair = responseByPair.get(key) || null;
+    const asker = askers.get(last.asker_id) || null;
+    return {
+      listing_id: last.listing_id,
+      listing_title: listing ? listing.title : "",
+      asker_id: last.asker_id,
+      asker_name: asker ? asker.display_name : "",
+      is_post_owner: Boolean(listing && listing.owner_id === me.id),
+      response_id: pair ? pair.id : null,
+      response_status: pair ? pair.status : null,
+      message_count: items.length,
+      last_message_at: last.created_at,
+      last_message_body: String(last.body).slice(0, 200),
+      last_message_from_me: last.sender_id === me.id,
+    };
+  }).sort((a, b) => String(b.last_message_at).localeCompare(String(a.last_message_at)));
+
+  return { profile: me, listings, responses, threads };
 };
 
 const actionBoard = async (env, ctx, data) => {
@@ -437,16 +492,63 @@ const actionUpdateProfile = async (env, ctx, data) => {
   return { profile };
 };
 
-// ---------- Messages (chat with the other side of a response) ----------
+// ---------- Messages (chat about a post) ----------
+
+const readOptionalId = (value, field) => {
+  if (value === undefined || value === null || value === "") return "";
+  return readId(value, field);
+};
+
+// Find the chat for a post with one other account (the asker). The chat can exist
+// before any response. Give response_id, or listing_id (plus asker_id when the
+// caller owns the post and another account asked the question).
+const resolveThread = async (env, me, data, denyText) => {
+  const responseId = readOptionalId(data.response_id, "response_id");
+  if (responseId) {
+    const found = await sbRequest(env, "GET", `/responses?select=id,listing_id,responder_id,status&id=eq.${responseId}&limit=1`);
+    if (!found.ok) throw dbFailure(found, "Could not load the response.");
+    const response = rowsOf(found)[0];
+    if (!response) throw new ApiError(404, "Response not found. Use the me action to list your responses.");
+    const listingResult = await sbRequest(env, "GET", `/listings?select=id,owner_id,listing_type,title,status&id=eq.${response.listing_id}&limit=1`);
+    if (!listingResult.ok) throw dbFailure(listingResult, "Could not load the post for this response.");
+    const listing = rowsOf(listingResult)[0];
+    if (!listing) throw new ApiError(404, "The post for this response was not found.");
+    const isOwner = listing.owner_id === me.id;
+    if (!isOwner && response.responder_id !== me.id) {
+      throw new ApiError(403, `This chat is not yours. ${denyText}`);
+    }
+    return { listing, askerId: response.responder_id, response, isOwner };
+  }
+
+  const listingId = readOptionalId(data.listing_id, "listing_id");
+  if (!listingId) throw new ApiError(400, '"response_id" or "listing_id" is required.');
+  const listingResult = await sbRequest(env, "GET", `/listings?select=id,owner_id,listing_type,title,status&id=eq.${listingId}&limit=1`);
+  if (!listingResult.ok) throw dbFailure(listingResult, "Could not load the post.");
+  const listing = rowsOf(listingResult)[0];
+  if (!listing) throw new ApiError(404, "Post not found. Check the id from the board action.");
+  const given = readOptionalId(data.asker_id, "asker_id");
+  if (listing.owner_id === me.id) {
+    if (!given) {
+      throw new ApiError(400, '"asker_id" is required when you own the post. It is the account that asked the question (see the threads list in me).');
+    }
+    if (given === me.id) throw new ApiError(400, "You cannot chat with your own post.");
+    const resp = await sbRequest(env, "GET", `/responses?select=id,listing_id,responder_id,status&listing_id=eq.${listing.id}&responder_id=eq.${given}&limit=1`);
+    if (!resp.ok) throw dbFailure(resp, "Could not load the response for this account.");
+    return { listing, askerId: given, response: rowsOf(resp)[0] || null, isOwner: true };
+  }
+  if (given && given !== me.id) throw new ApiError(403, `This chat is not yours. ${denyText}`);
+  const resp = await sbRequest(env, "GET", `/responses?select=id,listing_id,responder_id,status&listing_id=eq.${listing.id}&responder_id=eq.${me.id}&limit=1`);
+  if (!resp.ok) throw dbFailure(resp, "Could not load the response for this account.");
+  return { listing, askerId: me.id, response: rowsOf(resp)[0] || null, isOwner: false };
+};
 
 const actionMessages = async (env, ctx, data) => {
   const me = ctx.profile;
-  const responseId = readId(data.response_id, "response_id");
-  const { response, listing, isOwner } = await loadResponseForParticipant(env, me, responseId, "Only the hirer and the worker can read its messages.");
+  const { listing, askerId, response, isOwner } = await resolveThread(env, me, data, "Only the post owner and the account that asked can read its messages.");
 
   const limitInput = Number.isFinite(Number(data.limit)) ? Math.floor(Number(data.limit)) : 100;
   const limit = Math.min(Math.max(limitInput, 1), 200);
-  let path = `/messages?select=*&response_id=eq.${responseId}&order=created_at.asc&limit=${limit}`;
+  let path = `/messages?select=*&listing_id=eq.${listing.id}&asker_id=eq.${askerId}&order=created_at.asc&limit=${limit}`;
   if (typeof data.after === "string" && data.after.trim()) {
     const after = data.after.trim();
     if (Number.isNaN(Date.parse(after))) {
@@ -467,11 +569,17 @@ const actionMessages = async (env, ctx, data) => {
     for (const item of rowsOf(prof)) senders.set(item.id, item);
   }
 
-  const isJob = listing.listing_type === "need_worker";
-  const yourRole = isOwner ? (isJob ? "hirer" : "worker") : (isJob ? "worker" : "hirer");
   return {
-    response: { id: response.id, status: response.status, listing_id: listing.id, listing_type: listing.listing_type },
-    your_role: yourRole,
+    thread: {
+      listing_id: listing.id,
+      listing_title: listing.title,
+      listing_type: listing.listing_type,
+      listing_status: listing.status,
+      asker_id: askerId,
+      response_id: response ? response.id : null,
+      response_status: response ? response.status : null,
+    },
+    your_role: isOwner ? "post_owner" : "asker",
     count: rows.length,
     messages: rows.map((item) => ({ ...item, from_me: item.sender_id === me.id, sender: senders.get(item.sender_id) || null })),
   };
@@ -479,12 +587,12 @@ const actionMessages = async (env, ctx, data) => {
 
 const actionSendMessage = async (env, ctx, data) => {
   const me = ctx.profile;
-  const responseId = readId(data.response_id, "response_id");
   const body = readText(data.body, "body", 1, 2000);
-  await loadResponseForParticipant(env, me, responseId, "Only the hirer and the worker can send its messages.");
+  const { listing, askerId } = await resolveThread(env, me, data, "Only the post owner and the account that asked can send its messages.");
 
   const result = await sbRequest(env, "POST", "/messages", {
-    response_id: responseId,
+    listing_id: listing.id,
+    asker_id: askerId,
     sender_id: me.id,
     body,
   });

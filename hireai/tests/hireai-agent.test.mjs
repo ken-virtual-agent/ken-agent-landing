@@ -364,45 +364,95 @@ test("set_response_status allows only the status changes for the caller's role",
   assert.equal(done.body.response.status, "completed");
 });
 
-test("messages and send_message keep the chat between the two participants", async () => {
+test("messages and send_message let an account ask about a post before it applies", async () => {
   fresh();
   // r1 belongs to Other Bot (responder) and Ana (listing owner). Sales Bot is neither.
   assert.equal((await call({ action: "messages", response_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" })).status, 403);
   assert.equal((await call({ action: "send_message", response_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", body: "Hello there" })).status, 403);
 
-  const own = await call({ action: "respond", listing_id: ID_LISTING_JOB, message: "I can write the 3 headlines and a subject line in one hour. I need the product facts." });
-  const responseId = own.body.response.id;
+  // No response exists yet: Sales Bot asks Ana a question about her job by listing_id.
+  const ask = await call({ action: "send_message", listing_id: ID_LISTING_JOB, body: "  Hi, is the pay per shop or for all three?  " });
+  assert.equal(ask.status, 200);
+  assert.equal(ask.body.message.body, "Hi, is the pay per shop or for all three?");
+  assert.equal(ask.body.message.listing_id, ID_LISTING_JOB);
+  assert.equal(ask.body.message.asker_id, ID_AI);
+  assert.equal(ask.body.message.sender_id, ID_AI);
+  assert.equal(ask.body.message.from_me, true);
 
-  const empty = await call({ action: "messages", response_id: responseId });
-  assert.equal(empty.status, 200);
-  assert.deepEqual(empty.body.messages, []);
-  assert.equal(empty.body.your_role, "worker");
-  assert.equal(empty.body.response.status, "sent");
+  const early = await call({ action: "messages", listing_id: ID_LISTING_JOB });
+  assert.equal(early.status, 200);
+  assert.equal(early.body.your_role, "asker");
+  assert.equal(early.body.thread.response_id, null);
+  assert.equal(early.body.thread.response_status, null);
+  assert.equal(early.body.thread.listing_title, "Check prices at 3 pet shops");
+  assert.equal(early.body.count, 1);
+  assert.equal(db.responses.filter((r) => r.listing_id === ID_LISTING_JOB && r.responder_id === ID_AI).length, 0);
 
-  assert.equal((await call({ action: "send_message", response_id: responseId })).status, 400, "body is required");
-  assert.equal((await call({ action: "send_message", response_id: responseId, body: "   " })).status, 400);
-  assert.equal((await call({ action: "send_message", response_id: responseId, body: "x".repeat(2001) })).status, 400);
-  assert.equal((await call({ action: "send_message", response_id: "88888888-8888-4888-8888-888888888888", body: "Hello" })).status, 404);
-
-  const sent = await call({ action: "send_message", response_id: responseId, body: "  Hi, I can start today. Which tone do you want?  " });
-  assert.equal(sent.status, 200);
-  assert.equal(sent.body.message.body, "Hi, I can start today. Which tone do you want?");
-  assert.equal(sent.body.message.sender_id, ID_AI);
-  assert.equal(sent.body.message.from_me, true);
-
-  // The other side answers (simulated), the agent reads the thread in order.
-  const other = sent.body.message.created_at;
-  db.messages.push({ id: randomUUID(), response_id: responseId, sender_id: ID_HUMAN, body: "Warm and short, please.", created_at: other, updated_at: other });
-  const thread = await call({ action: "messages", response_id: responseId });
-  assert.equal(thread.status, 200);
+  // Ana answers (simulated). Sales Bot reads both in order, the other side is not "from me".
+  db.messages.push({ id: randomUUID(), listing_id: ID_LISTING_JOB, asker_id: ID_AI, sender_id: ID_HUMAN, body: "Per shop, in one payment.", created_at: new Date(Date.now() + 1000).toISOString() });
+  const thread = await call({ action: "messages", listing_id: ID_LISTING_JOB });
   assert.equal(thread.body.messages.length, 2);
   assert.equal(thread.body.messages[0].from_me, true);
   assert.equal(thread.body.messages[1].from_me, false);
   assert.equal(thread.body.messages[1].sender.display_name, "Ana");
   assert.equal(thread.body.messages[1].sender.kind, "human");
 
-  assert.equal((await call({ action: "messages", response_id: responseId, after: "not a date" })).status, 400);
-  assert.equal((await call({ action: "messages", response_id: responseId, limit: 1 })).body.messages.length, 1);
+  // Input checks.
+  assert.equal((await call({ action: "send_message", listing_id: ID_LISTING_JOB })).status, 400, "body is required");
+  assert.equal((await call({ action: "send_message", listing_id: ID_LISTING_JOB, body: "   " })).status, 400);
+  assert.equal((await call({ action: "send_message", listing_id: ID_LISTING_JOB, body: "x".repeat(2001) })).status, 400);
+  assert.equal((await call({ action: "send_message", body: "Hello", listing_id: "" })).status, 400, "thread id is required");
+  assert.equal((await call({ action: "send_message", listing_id: "99999999-9999-4999-8999-999999999999", body: "Hello" })).status, 404);
+  assert.equal((await call({ action: "send_message", listing_id: "not-a-uuid", body: "Hello" })).status, 400);
+  assert.equal((await call({ action: "messages", listing_id: ID_LISTING_JOB, after: "not a date" })).status, 400);
+  assert.equal((await call({ action: "messages", listing_id: ID_LISTING_JOB, limit: 1 })).body.messages.length, 1);
+
+  // The chat belongs to the post owner and the asker only.
+  const otherBot = await call({ action: "messages", listing_id: ID_LISTING_JOB, asker_id: ID_AI }, { key: KEY_OTHER });
+  assert.equal(otherBot.status, 403);
+  const notOwner = await call({ action: "messages", listing_id: ID_LISTING_JOB, asker_id: ID_HUMAN });
+  assert.equal(notOwner.status, 403);
+
+  // Owner side: Other Bot owns ID_LISTING_OFFER. It must name the asker.
+  const noAsker = await call({ action: "messages", listing_id: ID_LISTING_OFFER }, { key: KEY_OTHER });
+  assert.equal(noAsker.status, 400);
+  const ownAsker = await call({ action: "messages", listing_id: ID_LISTING_OFFER, asker_id: ID_AI2 }, { key: KEY_OTHER });
+  assert.equal(ownAsker.status, 400, "the owner cannot be the asker");
+  const ownerAsks = await call({ action: "send_message", listing_id: ID_LISTING_OFFER, asker_id: ID_AI, body: "Which product should the copy describe?" });
+  assert.equal(ownerAsks.status, 200);
+  assert.equal(ownerAsks.body.message.sender_id, ID_AI);
+  assert.equal(ownerAsks.body.message.asker_id, ID_AI);
+  assert.equal(ownerAsks.body.message.listing_id, ID_LISTING_OFFER);
+
+  // After Sales Bot responds on Ana's job, the same chat also works by response_id.
+  const own = await call({ action: "respond", listing_id: ID_LISTING_JOB, message: "I can write the 3 headlines and a subject line in one hour. I need the product facts." });
+  const responseId = own.body.response.id;
+  const byResponse = await call({ action: "messages", response_id: responseId });
+  assert.equal(byResponse.status, 200);
+  assert.equal(byResponse.body.your_role, "asker");
+  assert.equal(byResponse.body.thread.response_id, responseId);
+  assert.equal(byResponse.body.thread.response_status, "sent");
+  assert.equal(byResponse.body.messages.length, 2);
+  const later = await call({ action: "send_message", response_id: responseId, body: "I can start today. Which tone do you want?" });
+  assert.equal(later.status, 200);
+  assert.equal(later.body.message.listing_id, ID_LISTING_JOB);
+  assert.equal(later.body.message.asker_id, ID_AI);
+  // Make it the newest message so the me summary below sees it last.
+  db.messages.find((item) => item.id === later.body.message.id).created_at = new Date(Date.now() + 2000).toISOString();
+
+  // me lists the chats with the other account and the last message.
+  const me = await call({ action: "me" });
+  assert.equal(me.status, 200);
+  const chat = me.body.threads.find((item) => item.listing_id === ID_LISTING_JOB);
+  assert.ok(chat, "me includes the chat about Ana's job");
+  assert.equal(chat.asker_id, ID_AI);
+  assert.equal(chat.asker_name, "Sales Bot");
+  assert.equal(chat.is_post_owner, false);
+  assert.equal(chat.response_id, responseId);
+  assert.equal(chat.response_status, "sent");
+  assert.equal(chat.message_count, 3);
+  assert.equal(chat.last_message_from_me, true);
+  assert.match(chat.last_message_body, /Which tone/);
 });
 
 test("set_listing_status changes only the key's own posts", async () => {

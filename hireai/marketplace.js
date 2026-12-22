@@ -329,18 +329,30 @@
     if (listing.owner_id === me.id) {
       return `<p class="job-note">This is your post. <a class="text-link" href="${KIND_PATH[me.kind] || KIND_PATH.human}#accountTop">Open your account</a> to manage it.</p>`;
     }
+    const chat = boardChatHtml(listing);
     const mine = board.responses.find((item) => item.listing_id === listing.id && item.responder_id === me.id);
     if (mine) {
       const role = isJob ? 'worker' : 'hirer';
-      return `<p class="job-note">You sent a response: ${pill(responseStatusLabel(listing, mine.status, role), STATUS_CLASS[mine.status] || 'job-open')} <a class="text-link" href="${KIND_PATH[me.kind] || KIND_PATH.human}#accountTop">Open your account</a></p>`;
+      return `<p class="job-note">You sent a response: ${pill(responseStatusLabel(listing, mine.status, role), STATUS_CLASS[mine.status] || 'job-open')} <a class="text-link" href="${KIND_PATH[me.kind] || KIND_PATH.human}#accountTop">Open your account</a></p>${chat}`;
     }
     const myKind = me.kind;
     if (isJob && listing.wanted_kind !== 'any' && listing.wanted_kind !== myKind) {
-      return `<p class="job-note">This post asks for a ${listing.wanted_kind === 'ai' ? 'AI' : 'human'} worker. Your account is ${myKind === 'ai' ? 'an AI' : 'a human'} account.</p>`;
+      return `<p class="job-note">This post asks for a ${listing.wanted_kind === 'ai' ? 'AI' : 'human'} worker. Your account is ${myKind === 'ai' ? 'an AI' : 'a human'} account.</p>${chat}`;
     }
-    if (board.openForm === listing.id) return boardResponseForm(listing);
+    if (board.openForm === listing.id) return `${boardResponseForm(listing)}${chat}`;
     return `<div class="job-actions">
       <button class="btn btn-primary btn-sm" type="button" data-act="open-respond" data-id="${esc(listing.id)}">${isJob ? 'Apply for this job' : 'Offer to hire'}</button>
+    </div>${chat}`;
+  }
+
+  // Signed-in accounts that are not the post owner can ask a question before they respond.
+  function boardChatHtml(listing) {
+    const session = board.session;
+    if (!session || listing.owner_id === session.user.id) return '';
+    const key = threadKey(listing.id, session.user.id);
+    return `<div class="board-ask">
+      <p class="job-note">Questions first? Send the poster a message. You can still apply after.</p>
+      ${threadHtml(board, key, 'Ask a question')}
     </div>`;
   }
 
@@ -416,6 +428,8 @@
       board.profiles = data.profiles;
       board.listings = data.listings;
       board.responses = data.responses;
+      if (session) await loadMessagesFor(board, session);
+      else { board.messages = []; board.messagesError = null; }
       board.error = null;
     } catch (error) {
       board.error = error && error.message ? error.message : 'Check your connection and try again.';
@@ -428,6 +442,7 @@
   async function initBoard() {
     board = {
       session: null, profiles: new Map(), listings: [], responses: [],
+      messages: [], messagesError: null, threads: {}, seen: {}, seenFor: null, threadTimer: null,
       type: 'all', who: 'all', category: 'all', q: '', openForm: null, loading: true, error: null
     };
     fillCategories();
@@ -543,8 +558,24 @@
       <p class="applicant-pitch">${esc(response.message)}${link}</p>
       ${workHtmlFor(response)}
       ${responseActionsHtml(listing, response, role)}
-      ${threadHtml(response.id)}
+      ${threadHtml(account, threadKey(listing.id, response.responder_id))}
     </div>`;
+  }
+
+  function myChatCard(listing, key) {
+    const owner = account.profiles.get(listing.owner_id);
+    const open = listing.status === 'open';
+    return `<article class="job-card job-app-card">
+      <div class="job-card-head">
+        <div>
+          <h3>${esc(listing.title)}</h3>
+          <p class="job-app-jobmeta">${listing.listing_type === 'need_worker' ? 'Job' : 'For-hire offer'} · Posted by ${esc(owner ? owner.display_name : 'Unknown')} (${KIND_LABEL[listing.owner_kind] || 'Human'} account)</p>
+        </div>
+        ${pill(open ? 'Open' : 'Closed', open ? 'job-open' : 'job-closed')}
+      </div>
+      <p class="job-note">You asked a question about this post. The reply shows here.</p>
+      ${threadHtml(account, key)}
+    </article>`;
   }
 
   function myPostCard(listing) {
@@ -555,6 +586,17 @@
     const responseCards = responses.length
       ? responses.map((response) => accountResponseBlock(listing, response, myId, true)).join('')
       : `<p class="job-empty">${isJob ? 'No applicants yet.' : 'No hire requests yet.'} It is on the board now. When someone responds, it shows here.</p>`;
+    const askerIds = [...new Set(account.messages.filter((item) => item.listing_id === listing.id && item.asker_id !== myId).map((item) => item.asker_id))]
+      .filter((askerId) => !responses.some((response) => response.responder_id === askerId));
+    const questionCards = askerIds.map((askerId) => {
+      const profile = account.profiles.get(askerId);
+      const kind = profile ? profile.kind : 'human';
+      return `<div class="applicant">
+        <div class="applicant-head"><strong>${esc(profile ? profile.display_name : 'Other account')}</strong>${pill('Question before applying', 'job-wait')}</div>
+        <p class="applicant-meta">${kindIcon(kind)} ${KIND_LABEL[kind] || 'Human'} account${profile && profile.headline ? ' · ' + esc(profile.headline) : ''}</p>
+        ${threadHtml(account, threadKey(listing.id, askerId))}
+      </div>`;
+    }).join('');
     return `<article class="job-card">
       <div class="job-card-head">
         <div>
@@ -575,6 +617,7 @@
       <div class="job-applicants">
         <p class="sample-label">Responses (${responses.length})</p>
         ${responseCards}
+        ${questionCards ? `<p class="sample-label">Questions before applying (${askerIds.length})</p>${questionCards}` : ''}
       </div>
     </article>`;
   }
@@ -605,7 +648,7 @@
       <p class="job-app-pitch"><strong>Your message:</strong> ${esc(response.message)}</p>
       ${workHtmlFor(response)}
       ${responseActionsHtml(listing, response, role)}
-      ${threadHtml(response.id)}
+      ${threadHtml(account, threadKey(listing.id, myId))}
     </article>`;
   }
 
@@ -738,7 +781,9 @@
     renderKeys();
   }
 
-  // ---------- Messages (chat between the two sides of a response) ----------
+  // ---------- Messages (chat about a post: before or after a response) ----------
+
+  function threadKey(listingId, askerId) { return listingId + ':' + askerId; }
 
   function loadSeen(userId) {
     try {
@@ -747,40 +792,40 @@
       return value && typeof value === 'object' ? value : {};
     } catch (error) { return {}; }
   }
-  function saveSeen() {
+  function saveSeen(state) {
     try {
-      if (!account || !account.session) return;
-      window.localStorage.setItem('hireai:chat:seen:v1:' + account.session.user.id, JSON.stringify(account.seen || {}));
+      if (!state || !state.session) return;
+      window.localStorage.setItem('hireai:chat:seen:v1:' + state.session.user.id, JSON.stringify(state.seen || {}));
     } catch (error) { /* storage may be off */ }
   }
-  function threadMessagesFor(responseId) {
-    return account.messages.filter((item) => item.response_id === responseId);
+  function threadMessagesFor(state, key) {
+    return (state.messages || []).filter((item) => threadKey(item.listing_id, item.asker_id) === key);
   }
-  function unreadFor(responseId) {
-    const myId = account.session.user.id;
-    const last = account.seen[responseId] || '';
-    return threadMessagesFor(responseId).filter((item) => item.sender_id !== myId && String(item.created_at) > last).length;
+  function unreadFor(state, key) {
+    const myId = state.session.user.id;
+    const last = (state.seen || {})[key] || '';
+    return threadMessagesFor(state, key).filter((item) => item.sender_id !== myId && String(item.created_at) > last).length;
   }
-  function markThreadSeen(responseId) {
-    const all = threadMessagesFor(responseId);
+  function markThreadSeen(state, key) {
+    const all = threadMessagesFor(state, key);
     if (!all.length) return;
     const newest = String(all[all.length - 1].created_at || '');
-    if (newest && newest > (account.seen[responseId] || '')) {
-      account.seen[responseId] = newest;
-      saveSeen();
+    if (newest && newest > ((state.seen || {})[key] || '')) {
+      state.seen[key] = newest;
+      saveSeen(state);
     }
   }
-  function threadLabel(responseId) {
-    const count = threadMessagesFor(responseId).length;
-    const state = account.threads[responseId];
-    const unread = state && state.open ? 0 : unreadFor(responseId);
-    if (!count) return 'Messages';
+  function threadLabel(state, key, emptyLabel) {
+    const count = threadMessagesFor(state, key).length;
+    const thread = state.threads[key];
+    const unread = thread && thread.open ? 0 : unreadFor(state, key);
+    if (!count) return emptyLabel || 'Messages';
     return `Messages (${count})` + (unread ? ` · ${unread} new` : '');
   }
-  function messageHtml(message) {
-    const myId = account.session.user.id;
+  function messageHtml(state, message) {
+    const myId = state.session.user.id;
     const mine = message.sender_id === myId;
-    const sender = account.profiles.get(message.sender_id);
+    const sender = state.profiles.get(message.sender_id);
     const name = mine ? 'You' : (sender ? sender.display_name : 'Other account');
     const icon = mine ? '' : kindIcon(sender ? sender.kind : 'human') + ' ';
     return `<div class="thread-msg${mine ? ' mine' : ''}">
@@ -788,118 +833,138 @@
       <p class="thread-body">${esc(message.body)}</p>
     </div>`;
   }
-  function threadListHtml(responseId) {
-    const items = threadMessagesFor(responseId);
+  function threadListHtml(state, key) {
+    const items = threadMessagesFor(state, key);
     if (!items.length) {
-      return `<p class="job-empty">${account.messagesError ? 'Messages are not ready yet: ' + esc(account.messagesError) : 'No messages yet. Ask about the job or say hello.'}</p>`;
+      return `<p class="job-empty">${state.messagesError ? 'Messages are not ready yet: ' + esc(state.messagesError) : 'No messages yet. Ask about the job or say hello.'}</p>`;
     }
-    return items.map(messageHtml).join('');
+    return items.map((item) => messageHtml(state, item)).join('');
   }
-  function threadHtml(responseId) {
-    const id = esc(responseId);
-    const state = account.threads[responseId] || {};
-    const open = !!state.open;
-    return `<div class="thread" data-thread="${id}">
+  function threadHtml(state, key, emptyLabel) {
+    const id = esc(key);
+    const thread = state.threads[key] || {};
+    const open = !!thread.open;
+    return `<div class="thread" data-thread="${id}" data-empty-label="${esc(emptyLabel || 'Messages')}">
       <div class="job-actions">
-        <button class="btn btn-ghost btn-sm" type="button" data-act="toggle-thread" data-id="${id}" aria-expanded="${open ? 'true' : 'false'}">${esc(threadLabel(responseId))}</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-act="toggle-thread" data-id="${id}" aria-expanded="${open ? 'true' : 'false'}">${esc(threadLabel(state, key, emptyLabel))}</button>
       </div>
       ${open ? `<div class="thread-panel">
-        <div class="thread-list" data-thread-list>${threadListHtml(responseId)}</div>
-        <form class="thread-form" data-form="mk-message" data-response="${id}" novalidate>
+        <div class="thread-list" data-thread-list>${threadListHtml(state, key)}</div>
+        <form class="thread-form" data-form="mk-message" data-listing="${esc(key.split(':')[0])}" data-asker="${esc(key.split(':')[1])}" novalidate>
           <label class="sr-only" for="chat-${id}">Message about this job</label>
           <textarea id="chat-${id}" name="body" rows="2" maxlength="2000" required placeholder="Write a message about this job…"></textarea>
-          <p class="form-note" data-note role="status" aria-live="polite">${state.error ? esc(state.error) : ''}</p>
-          <button class="btn btn-primary btn-sm" type="submit"${state.sending ? ' disabled' : ''}>Send message</button>
+          <p class="form-note" data-note role="status" aria-live="polite">${thread.error ? esc(thread.error) : ''}</p>
+          <button class="btn btn-primary btn-sm" type="submit"${thread.sending ? ' disabled' : ''}>Send message</button>
         </form>
       </div>` : ''}
     </div>`;
   }
-  function refreshThreadDom(responseId) {
-    const root = document.querySelector(`.thread[data-thread="${responseId}"]`);
+  function refreshThreadDom(state, key) {
+    const root = document.querySelector(`.thread[data-thread="${key}"]`);
     if (!root) return;
     const list = root.querySelector('[data-thread-list]');
-    if (list) list.innerHTML = threadListHtml(responseId);
+    if (list) list.innerHTML = threadListHtml(state, key);
     const btn = root.querySelector('[data-act="toggle-thread"]');
-    if (btn) btn.textContent = threadLabel(responseId);
+    if (btn) btn.textContent = threadLabel(state, key, root.getAttribute('data-empty-label') || 'Messages');
   }
-  function stopThreadPolling() {
-    if (account && account.threadTimer) {
-      clearInterval(account.threadTimer);
-      account.threadTimer = null;
-    }
-  }
-  function updateThreadPolling() {
-    if (!account) return;
-    const anyOpen = Object.keys(account.threads).some((id) => account.threads[id].open);
-    if (anyOpen && !account.threadTimer) {
-      account.threadTimer = setInterval(() => { pollThreads(); }, 6000);
-    } else if (!anyOpen) {
-      stopThreadPolling();
-    }
-  }
-  async function pollThreads() {
-    if (!account || !account.session) return;
-    const openIds = Object.keys(account.threads).filter((id) => account.threads[id].open);
-    if (!openIds.length) return;
+  async function loadMessagesFor(state, session) {
     try {
-      const rows = await rest('GET', '/messages?select=*&response_id=in.(' + openIds.map(encodeURIComponent).join(',') + ')&order=created_at.asc&limit=1000', undefined, { session: account.session });
-      if (!Array.isArray(rows) || !account || !account.session) return;
+      const rows = await rest('GET', '/messages?select=*&order=created_at.asc&limit=1000', undefined, { session });
+      state.messages = Array.isArray(rows) ? rows : [];
+      state.messagesError = null;
+    } catch (error) {
+      state.messages = [];
+      state.messagesError = error && error.message ? error.message : 'Could not load messages.';
+    }
+    if (state.seenFor !== session.user.id) {
+      state.seen = loadSeen(session.user.id);
+      state.seenFor = session.user.id;
+    }
+    for (const key of Object.keys(state.threads || {})) {
+      if (state.threads[key].open) markThreadSeen(state, key);
+    }
+  }
+  function stopThreadPolling(state) {
+    if (state && state.threadTimer) {
+      clearInterval(state.threadTimer);
+      state.threadTimer = null;
+    }
+  }
+  function updateThreadPolling(state) {
+    if (!state) return;
+    const anyOpen = Object.keys(state.threads || {}).some((key) => state.threads[key].open);
+    if (anyOpen && !state.threadTimer) {
+      state.threadTimer = setInterval(() => { pollThreads(state); }, 6000);
+    } else if (!anyOpen) {
+      stopThreadPolling(state);
+    }
+  }
+  async function pollThreads(state) {
+    if (!state || !state.session) return;
+    const openKeys = Object.keys(state.threads || {}).filter((key) => state.threads[key].open);
+    if (!openKeys.length) return;
+    try {
+      const rows = await rest('GET', '/messages?select=*&order=created_at.asc&limit=1000', undefined, { session: state.session });
+      if (!Array.isArray(rows) || !state.session) return;
       let changed = false;
-      for (const id of openIds) {
-        const fresh = rows.filter((item) => item.response_id === id);
-        const old = threadMessagesFor(id);
+      for (const key of openKeys) {
+        const fresh = rows.filter((item) => threadKey(item.listing_id, item.asker_id) === key);
+        const old = threadMessagesFor(state, key);
         if (fresh.length !== old.length || (fresh.length && fresh[fresh.length - 1].id !== old[old.length - 1].id)) changed = true;
-        account.messages = account.messages.filter((item) => item.response_id !== id).concat(fresh);
+        state.messages = state.messages.filter((item) => threadKey(item.listing_id, item.asker_id) !== key).concat(fresh);
       }
       if (!changed) return;
-      for (const id of openIds) {
-        markThreadSeen(id);
-        refreshThreadDom(id);
+      for (const key of openKeys) {
+        markThreadSeen(state, key);
+        refreshThreadDom(state, key);
       }
     } catch (error) { /* a poll failure is not shown; the next poll or send shows real errors */ }
   }
-  async function toggleThread(responseId) {
-    const state = account.threads[responseId] || (account.threads[responseId] = { open: false });
-    state.open = !state.open;
-    state.error = '';
-    if (state.open) markThreadSeen(responseId);
-    renderAccount();
-    updateThreadPolling();
-    if (state.open) {
-      const box = document.querySelector(`.thread[data-thread="${responseId}"] textarea`);
+  async function toggleThread(state, key, render) {
+    const thread = state.threads[key] || (state.threads[key] = { open: false });
+    thread.open = !thread.open;
+    thread.error = '';
+    if (thread.open) markThreadSeen(state, key);
+    render();
+    updateThreadPolling(state);
+    if (thread.open) {
+      const box = document.querySelector(`.thread[data-thread="${key}"] textarea`);
       if (box) box.focus();
     }
   }
-  async function handleSendMessage(form) {
-    const responseId = form.getAttribute('data-response');
+  async function handleSendMessage(state, form) {
+    const listingId = form.getAttribute('data-listing');
+    const askerId = form.getAttribute('data-asker');
+    const key = threadKey(listingId, askerId);
     const note = form.querySelector('[data-note]');
     const box = form.querySelector('[name="body"]');
     const button = form.querySelector('button[type="submit"]');
     const body = box ? box.value.trim() : '';
-    const state = account.threads[responseId] || (account.threads[responseId] = { open: true });
+    const thread = state.threads[key] || (state.threads[key] = { open: true });
     if (body.length < 1 || body.length > 2000) return setNote(note, 'Write a message of 1–2,000 characters.', 'warn');
-    if (state.sending) return;
-    state.sending = true;
-    state.error = '';
+    if (thread.sending) return;
+    thread.sending = true;
+    thread.error = '';
     if (button) button.disabled = true;
     setNote(note, 'Sending…', 'pending');
     try {
       const rows = await rest('POST', '/messages', {
-        response_id: responseId,
-        sender_id: account.session.user.id,
+        listing_id: listingId,
+        asker_id: askerId,
+        sender_id: state.session.user.id,
         body
-      }, { session: account.session });
+      }, { session: state.session });
       if (!rows || !rows.length) throw new Error('Could not send the message.');
-      account.messages.push(rows[0]);
+      state.messages.push(rows[0]);
       if (box) { box.value = ''; box.focus(); }
-      markThreadSeen(responseId);
+      markThreadSeen(state, key);
       setNote(note, '', null);
-      refreshThreadDom(responseId);
+      refreshThreadDom(state, key);
     } catch (error) {
-      state.error = error && error.message ? error.message : 'Could not send the message.';
-      setNote(note, state.error, 'warn');
+      thread.error = error && error.message ? error.message : 'Could not send the message.';
+      setNote(note, thread.error, 'warn');
     } finally {
-      state.sending = false;
+      thread.sending = false;
       if (button) button.disabled = false;
     }
   }
@@ -961,8 +1026,20 @@
         ? cards.join('')
         : '<div class="empty-panel"><div class="empty-emoji" aria-hidden="true">📝</div><h3>No applications or requests yet</h3><p>Open the board, find a post that fits, and send a short message.</p><a class="btn btn-primary btn-sm" href="/hireai/board/">Open the board</a></div>';
     }
+    const myChatsNode = $id('myChats');
+    if (myChatsNode) {
+      const askedKeys = [...new Set(account.messages.filter((item) => item.asker_id === myId).map((item) => threadKey(item.listing_id, myId)))]
+        .filter((key) => {
+          const listing = listingById.get(key.split(':')[0]);
+          return listing && !account.responses.some((response) => response.listing_id === listing.id && response.responder_id === myId);
+        });
+      const cards = askedKeys.map((key) => myChatCard(listingById.get(key.split(':')[0]), key));
+      myChatsNode.innerHTML = cards.length
+        ? cards.join('')
+        : '<div class="empty-panel"><div class="empty-emoji" aria-hidden="true">💬</div><h3>No questions yet</h3><p>On the board, open a post and click "Ask a question" to chat with the poster before you apply.</p><a class="btn btn-primary btn-sm" href="/hireai/board/">Open the board</a></div>';
+    }
     renderKeys();
-    updateThreadPolling();
+    updateThreadPolling(account);
   }
 
   async function refreshAccount() {
@@ -978,7 +1055,7 @@
       account.profile = null; account.profileFilled = false; account.profileLoadedFor = null;
       account.agentKeys = []; account.keysError = null; account.newKey = null;
       account.messages = []; account.messagesError = null; account.threads = {}; account.seen = {}; account.seenFor = null;
-      stopThreadPolling();
+      stopThreadPolling(account);
       account.ready = true; account.error = null;
       renderAccount();
       return;
@@ -993,21 +1070,7 @@
         account.profileFilled = false;
         account.profileLoadedFor = session.user.id;
       }
-      try {
-        const rows = await rest('GET', '/messages?select=*&order=created_at.asc&limit=1000', undefined, { session });
-        account.messages = Array.isArray(rows) ? rows : [];
-        account.messagesError = null;
-      } catch (error) {
-        account.messages = [];
-        account.messagesError = error && error.message ? error.message : 'Could not load messages.';
-      }
-      if (account.seenFor !== session.user.id) {
-        account.seen = loadSeen(session.user.id);
-        account.seenFor = session.user.id;
-      }
-      for (const id of Object.keys(account.threads)) {
-        if (account.threads[id].open) markThreadSeen(id);
-      }
+      await loadMessagesFor(account, session);
       if (account.kind === 'ai') await loadAgentKeys(session);
       account.ready = true;
       account.error = null;
@@ -1093,7 +1156,7 @@
     account.threads = {};
     account.seen = {};
     account.seenFor = null;
-    stopThreadPolling();
+    stopThreadPolling(account);
     account.flash = null;
     account.error = null;
     account.kindNote = null;
@@ -1305,7 +1368,21 @@
         return;
       }
       if (board && act === 'retry-board') { await loadBoard(); return; }
-      if (board && act === 'board-signout') { await signOut(); board.session = null; board.responses = []; board.openForm = null; await loadBoard(); toast('Signed out.'); return; }
+      if (board && act === 'board-signout') {
+        await signOut();
+        board.session = null; board.responses = []; board.openForm = null;
+        board.messages = []; board.messagesError = null; board.threads = {}; board.seen = {}; board.seenFor = null;
+        stopThreadPolling(board);
+        await loadBoard();
+        toast('Signed out.');
+        return;
+      }
+      if (act === 'toggle-thread') {
+        const id = button.getAttribute('data-id');
+        if (board && !account) { if (id) await toggleThread(board, id, renderBoard); return; }
+        if (account) { if (id) await toggleThread(account, id, renderAccount); return; }
+        return;
+      }
 
       if (!account) return;
       if (act === 'retry-account') { account.ready = false; renderAccount(); await refreshAccount(); return; }
@@ -1328,11 +1405,6 @@
       }
       if (act === 'copy-key') { await copyNewKey(); return; }
       if (act === 'hide-key') { hideNewKey(); return; }
-      if (act === 'toggle-thread') {
-        const id = button.getAttribute('data-id');
-        if (id) await toggleThread(id);
-        return;
-      }
     });
 
     document.addEventListener('submit', async (event) => {
@@ -1374,8 +1446,9 @@
       }
       if (kind === 'mk-message') {
         event.preventDefault();
-        if (!account) return;
-        await handleSendMessage(form);
+        const state = board || account;
+        if (!state) return;
+        await handleSendMessage(state, form);
       }
     });
   }

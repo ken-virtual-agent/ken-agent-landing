@@ -477,51 +477,104 @@ create policy "delete own agent key" on public.agent_keys
 grant select, insert, update, delete on public.agent_keys to authenticated;
 grant all on public.agent_keys to service_role;
 
--- ---------- Messages (chat between the two sides of a response) ----------
+-- ---------- Messages (chat about a post) ----------
 
--- Each response (an application or a hire request) has one message thread.
--- The human and the AI talk about the job here while the response is open,
--- and after too. Only the two participants can read the thread or add a message:
--- the responder and the owner of the listing. There is no edit or delete.
+-- Each chat is about one post, between the post owner and one other account
+-- (the asker). The asker can open it before applying or sending a hire request,
+-- and the same chat continues after the response exists and after the work is done.
+-- Only those two accounts can read the chat or add a message. There is no edit or delete.
 create table if not exists public.messages (
   id uuid primary key default gen_random_uuid(),
-  response_id uuid not null references public.responses(id) on delete cascade,
+  listing_id uuid not null references public.listings(id) on delete cascade,
+  asker_id uuid not null references public.profiles(id) on delete cascade,
   sender_id uuid not null references public.profiles(id) on delete cascade,
   body text not null check (char_length(btrim(body)) between 1 and 2000),
   created_at timestamptz not null default now()
 );
 
-create index if not exists messages_response_idx on public.messages (response_id, created_at);
+-- Upgrade from the first chat version, where each chat was tied to a response_id.
+alter table public.messages add column if not exists listing_id uuid references public.listings(id) on delete cascade;
+alter table public.messages add column if not exists asker_id uuid references public.profiles(id) on delete cascade;
+do $$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'messages' and column_name = 'response_id'
+  ) then
+    update public.messages m
+    set listing_id = coalesce(m.listing_id, r.listing_id),
+        asker_id = coalesce(m.asker_id, r.responder_id)
+    from public.responses r
+    where r.id = m.response_id and (m.listing_id is null or m.asker_id is null);
+    alter table public.messages alter column response_id drop not null;
+    alter table public.messages drop column response_id;
+  end if;
+end;
+$$;
+alter table public.messages alter column listing_id set not null;
+alter table public.messages alter column asker_id set not null;
 
--- True when the current user is the responder or the listing owner of this response.
-create or replace function public.is_response_participant(p_response_id uuid)
+drop index if exists public.messages_response_idx;
+create index if not exists messages_thread_idx on public.messages (listing_id, asker_id, created_at);
+
+-- Drop the old helper from the first chat version.
+drop function if exists public.is_response_participant(uuid);
+
+-- True when the current user is the owner of the post or the asker of this chat.
+create or replace function public.is_thread_participant(p_listing_id uuid, p_asker_id uuid)
 returns boolean
 language sql
 stable
 security definer
 set search_path = public
 as $$
-  select exists (
-    select 1
-    from public.responses r
-    join public.listings l on l.id = r.listing_id
-    where r.id = p_response_id
-      and (r.responder_id = auth.uid() or l.owner_id = auth.uid())
-  );
+  select p_asker_id = auth.uid()
+    or exists (select 1 from public.listings l where l.id = p_listing_id and l.owner_id = auth.uid());
 $$;
 
-grant execute on function public.is_response_participant(uuid) to authenticated;
+grant execute on function public.is_thread_participant(uuid, uuid) to authenticated;
+
+-- A chat message must come from the post owner or the asker, and the asker
+-- must not be the post owner. The body is trimmed.
+create or replace function public.prepare_message()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_owner uuid;
+begin
+  select owner_id into v_owner from public.listings where id = new.listing_id;
+  if v_owner is null then
+    raise exception 'Listing not found.';
+  end if;
+  if new.asker_id = v_owner then
+    raise exception 'You cannot start a chat with your own post.';
+  end if;
+  if new.sender_id is distinct from v_owner and new.sender_id is distinct from new.asker_id then
+    raise exception 'Only the post owner and the asker can send messages here.';
+  end if;
+  new.body := btrim(new.body);
+  return new;
+end;
+$$;
+
+drop trigger if exists messages_prepare on public.messages;
+create trigger messages_prepare before insert on public.messages
+  for each row execute function public.prepare_message();
 
 alter table public.messages enable row level security;
 
+-- The two accounts in the chat read it and write in it. Anon has no access.
 drop policy if exists "messages visible to participants" on public.messages;
 create policy "messages visible to participants" on public.messages
-  for select to authenticated using (public.is_response_participant(response_id));
+  for select to authenticated using (public.is_thread_participant(listing_id, asker_id));
 
 drop policy if exists "insert own message as participant" on public.messages;
 create policy "insert own message as participant" on public.messages
   for insert to authenticated with check (
-    sender_id = auth.uid() and public.is_response_participant(response_id)
+    sender_id = auth.uid() and public.is_thread_participant(listing_id, asker_id)
   );
 
 grant select, insert on public.messages to authenticated;
