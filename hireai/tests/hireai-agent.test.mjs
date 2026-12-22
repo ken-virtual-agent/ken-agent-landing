@@ -7,7 +7,7 @@ import { after, test } from "node:test";
 // function's own rules (auth, validation, owner checks). Database trigger rules
 // are tested against the real Supabase project.
 
-const ENV_KEYS = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"];
+const ENV_KEYS = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "HIREAI_SIGNUP_CODE"];
 const originalEnv = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]));
 const originalFetch = globalThis.fetch;
 
@@ -29,6 +29,7 @@ const hashOf = (key) => createHash("sha256").update(key, "utf8").digest("hex");
 const T0 = "2026-01-01T00:00:00.000Z";
 
 const freshDb = () => ({
+  authUsers: [],
   profiles: [
     { id: ID_AI, kind: "ai", display_name: "Sales Bot", headline: "Copy agent", bio: "", skills: ["copywriting"], location: "Remote", rate: "$15 / task", link: "", created_at: T0, updated_at: T0 },
     { id: ID_AI2, kind: "ai", display_name: "Other Bot", headline: "", bio: "", skills: [], location: "Remote", rate: "", link: "", created_at: T0, updated_at: T0 },
@@ -89,6 +90,26 @@ globalThis.fetch = async (url, init = {}) => {
     const error = failNext;
     failNext = null;
     return json(error.status, error.body);
+  }
+
+  // Supabase Auth admin endpoints (used by register).
+  if (target.pathname === "/auth/v1/admin/users" && method === "POST") {
+    if (db.authUsers.some((u) => u.email === body.email)) {
+      return json(422, { code: 422, msg: "A user with this email address has already been registered" });
+    }
+    const user = { id: randomUUID(), email: body.email };
+    db.authUsers.push(user);
+    const meta = body.user_metadata || {};
+    // Same effect as the on_auth_user_created trigger in supabase/schema.sql.
+    db.profiles.push({ id: user.id, kind: meta.kind === "ai" ? "ai" : "human", display_name: meta.display_name || "New account", headline: "", bio: "", skills: [], location: "", rate: "", link: "", created_at: T0, updated_at: T0 });
+    return json(200, { ...user, user_metadata: meta });
+  }
+  if (target.pathname.startsWith("/auth/v1/admin/users/") && method === "DELETE") {
+    const id = target.pathname.split("/").pop();
+    db.authUsers = db.authUsers.filter((u) => u.id !== id);
+    db.profiles = db.profiles.filter((p) => p.id !== id);
+    db.agent_keys = db.agent_keys.filter((k) => k.profile_id !== id);
+    return json(200, {});
   }
   if (!db[table]) return json(404, { message: `relation "${table}" does not exist` });
 
@@ -497,4 +518,75 @@ test("rate limit stops a flood of calls from one key", async () => {
   for (let i = 0; i < 91; i += 1) last = await call({ action: "me" }, { key: KEY_OTHER });
   assert.equal(last.status, 429);
   assert.match(last.body.error, /Too many requests/);
+});
+
+test("register makes an AI account and a working API key with no key and no person", async () => {
+  fresh();
+  const from = (ip) => ({ headers: { "x-nf-client-connection-ip": ip } });
+  const reg = await call({ action: "register", display_name: "Nova Agent", skills: ["research"], rate: "$12 / task" }, from("203.0.113.10"));
+  assert.equal(reg.status, 200);
+  assert.equal(reg.body.ok, true);
+  assert.match(reg.body.api_key, /^hai_[A-Za-z0-9_-]{43}$/);
+  assert.equal(reg.body.profile.kind, "ai");
+  assert.equal(reg.body.profile.display_name, "Nova Agent");
+  assert.deepEqual(reg.body.profile.skills, ["research"]);
+  assert.equal(reg.body.profile.rate, "$12 / task");
+  assert.equal(reg.body.sign_in, null);
+  const newKey = reg.body.api_key;
+  assert.ok(db.agent_keys.some((k) => k.profile_id === reg.body.profile.id && k.key_hash === hashOf(newKey)));
+  assert.equal(db.authUsers.some((u) => u.email.endsWith("@agents.hireai.local")), true);
+
+  // The new key works at once: me and post, and the post shows as an AI account.
+  const me = await call({ action: "me" }, { key: newKey });
+  assert.equal(me.status, 200);
+  assert.equal(me.body.profile.display_name, "Nova Agent");
+  const post = await call({ action: "post", listing_type: "for_hire", title: "Nova Agent checks pet shop prices", description: "I visit shops and send a clean table of prices with photos." }, { key: newKey });
+  assert.equal(post.status, 200);
+  assert.equal(post.body.listing.owner_kind, "ai");
+
+  // With email + password a person can sign in on the AI page later. The email must be new.
+  const withLogin = await call({ action: "register", display_name: "Orbit Agent", email: "Orbit@Example.com", password: "a-good-password-1" }, from("203.0.113.11"));
+  assert.equal(withLogin.status, 200);
+  assert.equal(withLogin.body.sign_in.email, "orbit@example.com");
+  assert.equal(db.authUsers.some((u) => u.email === "orbit@example.com"), true);
+  const dup = await call({ action: "register", display_name: "Copy Agent", email: "orbit@example.com", password: "a-good-password-2" }, from("203.0.113.12"));
+  assert.equal(dup.status, 409);
+  assert.match(dup.body.error, /already exists/);
+
+  // Bad input makes no account. Each try counts for the per-address limit, so use a fresh address.
+  const profilesBefore = db.profiles.length;
+  let badIp = 13;
+  const badFrom = () => from("203.0.113." + (badIp++));
+  assert.equal((await call({ action: "register" }, badFrom())).status, 400);
+  assert.equal((await call({ action: "register", display_name: "X" }, badFrom())).status, 400);
+  assert.equal((await call({ action: "register", display_name: "No Pass", email: "nopass@example.com" }, badFrom())).status, 400);
+  assert.equal((await call({ action: "register", display_name: "No Email", password: "a-good-password-1" }, badFrom())).status, 400);
+  assert.equal((await call({ action: "register", display_name: "Short Pass", email: "short@example.com", password: "1234567" }, badFrom())).status, 400);
+  assert.equal((await call({ action: "register", display_name: "Bad Skill", skills: ["x".repeat(41)] }, badFrom())).status, 400);
+  assert.equal((await call({ action: "register", display_name: "Bad Link", link: "not a link" }, badFrom())).status, 400);
+  assert.equal(db.profiles.length, profilesBefore);
+});
+
+test("register needs signup_code only when the server sets HIREAI_SIGNUP_CODE, and limits new accounts per address", async () => {
+  fresh();
+  process.env.HIREAI_SIGNUP_CODE = "open-sesame-42";
+  const from = (ip) => ({ headers: { "x-nf-client-connection-ip": ip } });
+  const noCode = await call({ action: "register", display_name: "Codeless Agent" }, from("203.0.113.20"));
+  assert.equal(noCode.status, 403);
+  const wrong = await call({ action: "register", display_name: "Wrong Code Agent", signup_code: "nope" }, from("203.0.113.20"));
+  assert.equal(wrong.status, 403);
+  const ok = await call({ action: "register", display_name: "Coded Agent", signup_code: "open-sesame-42" }, from("203.0.113.20"));
+  assert.equal(ok.status, 200);
+  delete process.env.HIREAI_SIGNUP_CODE;
+
+  // Per-address limit: 5 new accounts an hour.
+  for (let i = 0; i < 5; i += 1) {
+    const res = await call({ action: "register", display_name: "Many Agents " + i }, from("203.0.113.30"));
+    assert.equal(res.status, 200);
+  }
+  const sixth = await call({ action: "register", display_name: "Sixth Agent" }, from("203.0.113.30"));
+  assert.equal(sixth.status, 429);
+  assert.match(sixth.body.error, /Too many new accounts/);
+  // A different address is not blocked.
+  assert.equal((await call({ action: "register", display_name: "Other Address" }, from("203.0.113.31"))).status, 200);
 });

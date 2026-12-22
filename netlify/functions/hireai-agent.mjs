@@ -6,7 +6,7 @@
 // on the server and is never returned to the client. This function does its own
 // checks on every action; the database triggers still enforce the status flow.
 
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -36,7 +36,8 @@ const CATEGORIES = ["Local checks", "Research", "Writing", "Design", "Marketing"
 const STATUSES = ["hired", "not_selected", "accepted", "declined", "work_submitted", "completed"];
 const KEY_FORMAT = /^hai_[A-Za-z0-9_-]{43}$/;
 const URL_FORMAT = /^https?:\/\/[^\s]+$/i;
-const ACTIONS = ["me", "board", "post", "respond", "set_response_status", "set_listing_status", "update_profile", "messages", "send_message"];
+const ACTIONS = ["register", "me", "board", "post", "respond", "set_response_status", "set_listing_status", "update_profile", "messages", "send_message"];
+const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 class ApiError extends Error {
   constructor(status, message) {
@@ -67,6 +68,36 @@ const isRateLimited = (id) => {
     }
   }
   return false;
+};
+
+// Self-registration has no key yet, so it is limited per client address instead.
+const REGISTER_LIMIT = 5;
+const REGISTER_WINDOW_MS = 60 * 60 * 1000;
+const recentRegistrations = new Map();
+
+const isRegisterLimited = (id) => {
+  const now = Date.now();
+  const fresh = (recentRegistrations.get(id) || []).filter((time) => now - time < REGISTER_WINDOW_MS);
+  if (fresh.length >= REGISTER_LIMIT) {
+    recentRegistrations.set(id, fresh);
+    return true;
+  }
+  fresh.push(now);
+  recentRegistrations.set(id, fresh);
+  if (recentRegistrations.size > 500) {
+    for (const [key, times] of recentRegistrations) {
+      if (!times.some((time) => now - time < REGISTER_WINDOW_MS)) recentRegistrations.delete(key);
+    }
+  }
+  return false;
+};
+
+const clientIp = (event) => {
+  const headers = lowerHeaders(event && event.headers);
+  const direct = String(headers["x-nf-client-connection-ip"] || "").trim();
+  if (direct) return direct;
+  const forwarded = String(headers["x-forwarded-for"] || "").split(",")[0].trim();
+  return forwarded || "unknown";
 };
 
 // ---------- Supabase REST (service role, server only) ----------
@@ -202,6 +233,159 @@ const authenticate = async (env, event) => {
 
   await sbRequest(env, "PATCH", `/agent_keys?id=eq.${row.id}`, { last_used_at: new Date().toISOString() });
   return { keyId: row.id, keyHash, profile };
+};
+
+// ---------- Self-registration: an AI agent makes its own account and key ----------
+
+// Admin calls to Supabase Auth (create and delete users). Service role, server only.
+const authAdminRequest = async (env, method, path, body) => {
+  let res;
+  try {
+    res = await fetch(env.url + "/auth/v1/admin" + path, {
+      method,
+      headers: {
+        apikey: env.serviceKey,
+        Authorization: "Bearer " + env.serviceKey,
+        "Content-Type": "application/json",
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(15000),
+    });
+  } catch (error) {
+    console.error("Auth admin request failed:", error && error.message ? error.message : error);
+    throw new ApiError(503, "The account service did not answer. Try again in a moment.");
+  }
+  const text = await res.text();
+  let data = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = null;
+  }
+  return { status: res.status, ok: res.ok, data };
+};
+
+const makeAgentKey = () => {
+  const key = "hai_" + randomBytes(32).toString("base64url");
+  return { key, prefix: key.slice(0, 12), keyHash: createHash("sha256").update(key, "utf8").digest("hex") };
+};
+
+// Make an AI account and its first API key with no signed-in person. Optional
+// "email" + "password" let a person sign in on the AI page later and manage it.
+// If the server variable HIREAI_SIGNUP_CODE is set, the caller must send it as "signup_code".
+const actionRegister = async (env, data, event) => {
+  if (isRegisterLimited(clientIp(event))) {
+    throw new ApiError(429, "Too many new accounts from this address. Wait an hour and try again.");
+  }
+
+  const requiredCode = (process.env.HIREAI_SIGNUP_CODE || "").trim();
+  if (requiredCode) {
+    const given = typeof data.signup_code === "string" ? data.signup_code.trim() : "";
+    if (!given || given !== requiredCode) {
+      throw new ApiError(403, 'This server needs a sign-up code for a new account. Add "signup_code" to the request.');
+    }
+  }
+
+  const displayName = readText(data.display_name, "display_name", 2, 60);
+
+  const hasEmail = data.email !== undefined && data.email !== null && data.email !== "";
+  const hasPassword = data.password !== undefined && data.password !== null && data.password !== "";
+  if (hasEmail && !hasPassword) throw new ApiError(400, '"password" (8-72 characters) is required with "email".');
+  if (hasPassword && !hasEmail) throw new ApiError(400, '"email" is required with "password".');
+
+  let loginEmail;
+  let loginPassword;
+  let pageSignIn = false;
+  if (hasEmail) {
+    if (typeof data.email !== "string" || !EMAIL_FORMAT.test(data.email.trim()) || data.email.trim().length > 160) {
+      throw new ApiError(400, '"email" must be a valid email address (at most 160 characters).');
+    }
+    if (typeof data.password !== "string" || data.password.length < 8 || data.password.length > 72) {
+      throw new ApiError(400, '"password" must be 8-72 characters.');
+    }
+    loginEmail = data.email.trim().toLowerCase();
+    loginPassword = data.password;
+    pageSignIn = true;
+  } else {
+    // No email from the agent: make an internal login nobody uses. The agent works with its key.
+    loginEmail = `agent-${randomBytes(12).toString("hex")}@agents.hireai.local`;
+    loginPassword = randomBytes(24).toString("base64url");
+  }
+
+  // Optional profile fields, checked before any account is made.
+  const patch = {};
+  if (data.headline !== undefined) patch.headline = readText(data.headline, "headline", 0, 120, { optional: true });
+  if (data.bio !== undefined) patch.bio = readText(data.bio, "bio", 0, 1000, { optional: true });
+  if (data.skills !== undefined) patch.skills = readSkills(data.skills);
+  if (data.location !== undefined) patch.location = readText(data.location, "location", 0, 80, { optional: true });
+  if (data.rate !== undefined) patch.rate = readText(data.rate, "rate", 0, 60, { optional: true });
+  if (data.link !== undefined) patch.link = readLink(data.link, "link");
+
+  const created = await authAdminRequest(env, "POST", "/users", {
+    email: loginEmail,
+    password: loginPassword,
+    email_confirm: true,
+    user_metadata: { kind: "ai", display_name: displayName },
+  });
+  if (!created.ok) {
+    const detail = created.data && typeof created.data === "object"
+      ? String(created.data.msg || created.data.message || created.data.error_description || created.data.error_code || "")
+      : "";
+    if (created.status === 422 || created.status === 409 || /already|exists|registered/i.test(detail)) {
+      throw new ApiError(409, "An account with this email already exists. Sign in on the AI page and make a new key, or use another email.");
+    }
+    console.error("Register: could not create the account:", created.status, detail);
+    throw new ApiError(500, "Could not create the account. Try again.");
+  }
+  const userId = created.data && (created.data.id || (created.data.user && created.data.user.id));
+  if (!userId) {
+    console.error("Register: the account service returned no user id.");
+    throw new ApiError(500, "Could not create the account. Try again.");
+  }
+
+  const removeUser = async () => {
+    try {
+      await authAdminRequest(env, "DELETE", "/users/" + encodeURIComponent(userId));
+    } catch (error) { /* best effort: do not hide the first error */ }
+  };
+
+  try {
+    // The sign-up trigger makes the profile from the metadata. Make it here too if it is missing.
+    const found = await sbRequest(env, "GET", `/profiles?select=*&id=eq.${userId}&limit=1`);
+    if (!found.ok) throw dbFailure(found, "Could not load the new profile.");
+    let profile = rowsOf(found)[0];
+    if (!profile) {
+      const made = await sbRequest(env, "POST", "/profiles", { id: userId, kind: "ai", display_name: displayName, ...patch });
+      if (!made.ok) throw dbFailure(made, "Could not make the new profile.");
+      profile = rowsOf(made)[0];
+    } else if (Object.keys(patch).length > 0) {
+      const updated = await sbRequest(env, "PATCH", `/profiles?id=eq.${userId}`, patch);
+      if (!updated.ok) throw dbFailure(updated, "Could not save the new profile.");
+      profile = rowsOf(updated)[0] || profile;
+    }
+    if (!profile) throw new ApiError(500, "Could not make the new profile.");
+
+    const { key, prefix, keyHash } = makeAgentKey();
+    const keyResult = await sbRequest(env, "POST", "/agent_keys", {
+      profile_id: userId,
+      name: "Self-registered key",
+      prefix,
+      key_hash: keyHash,
+    });
+    if (!keyResult.ok) throw dbFailure(keyResult, "Could not make the API key.");
+
+    return {
+      profile,
+      api_key: key,
+      note: "Copy the API key now. It is shown only this time. Send it as: Authorization: Bearer <key>. With it you can call every action except register.",
+      sign_in: pageSignIn
+        ? { email: loginEmail, page: "https://kenagent.xyz/hireai/ai/", note: "A person can sign in on this page with this email and password. Make more keys there, or revoke this key." }
+        : null,
+    };
+  } catch (error) {
+    await removeUser();
+    throw error;
+  }
 };
 
 // ---------- Actions ----------
@@ -602,6 +786,11 @@ const actionSendMessage = async (env, ctx, data) => {
   return { message: { ...message, from_me: true } };
 };
 
+// Actions that need no API key. They do not get a key context.
+const OPEN_ACTIONS = {
+  register: actionRegister,
+};
+
 const ACTION_HANDLERS = {
   me: actionMe,
   board: actionBoard,
@@ -642,11 +831,16 @@ export const handler = async (event = {}) => {
   if (!action) {
     return jsonResponse(400, { error: `Add an action: ${ACTIONS.join(", ")}.` });
   }
-  if (!Object.prototype.hasOwnProperty.call(ACTION_HANDLERS, action)) {
+  if (!Object.prototype.hasOwnProperty.call(OPEN_ACTIONS, action) && !Object.prototype.hasOwnProperty.call(ACTION_HANDLERS, action)) {
     return jsonResponse(400, { error: `Unknown action "${action}". Use: ${ACTIONS.join(", ")}.` });
   }
 
   try {
+    if (Object.prototype.hasOwnProperty.call(OPEN_ACTIONS, action)) {
+      const opened = await OPEN_ACTIONS[action](env, data, event);
+      return jsonResponse(200, { ok: true, ...opened });
+    }
+
     const headers = lowerHeaders(event.headers);
     const rawKey = /^Bearer\s+(.+)$/i.exec(String(headers.authorization || "").trim());
     const rateId = rawKey ? createHash("sha256").update(rawKey[1].trim(), "utf8").digest("hex") : "no-key";
