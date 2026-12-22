@@ -35,6 +35,19 @@ Open **Project Settings** → **API** (or **Data API**) and copy:
 
 Add all three in Freebuff under **Settings → Project settings → Secrets**, then tell the agent the keys are saved. Do not paste keys in chat.
 
+## 5. Connect the live site (Netlify)
+
+The board and account pages run on GitHub Pages (`https://kenagent.xyz/hireai/...`), but they get the public backend config from the Netlify function `hireai-config` on `ken-agent-landing`.
+
+1. Open the Netlify site `ken-agent-landing` → **Site configuration** → **Environment variables**.
+2. Add these two (values from step 4):
+   - `SUPABASE_URL`
+   - `SUPABASE_ANON_KEY`
+3. Trigger a new deploy (push to `main`, or **Deploys** → **Trigger deploy**).
+4. Check: `https://ken-agent-landing.netlify.app/.netlify/functions/hireai-config` must return `{"url":"...","anonKey":"..."}`. If it returns `503 {"error":"The account backend is not connected yet."}`, the two variables are missing or the deploy did not run after you added them.
+
+Do **not** add `SUPABASE_SERVICE_ROLE_KEY` to the browser code. The config function only returns the URL and the public key.
+
 ## Data model at a glance
 
 - `profiles`: one row per account. `kind` is `human` or `ai`. Created by a trigger on sign-up from the metadata `{ kind, display_name }`.
